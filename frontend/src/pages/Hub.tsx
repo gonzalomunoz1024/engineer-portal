@@ -1,0 +1,416 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { FreshnessRing } from '../components/FreshnessRing'
+import { useToast } from '../components/Toast'
+import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Icon } from '../components/ui/Icons'
+import { Modal, useOverlayClose } from '../components/ui/Overlay'
+import { Segmented } from '../components/ui/Segmented'
+import { SkeletonRows } from '../components/ui/Skeleton'
+import { ACCENTS, accentTint, accentVar } from '../lib/accent'
+import { api } from '../lib/api'
+import { cx } from '../lib/cx'
+import { formatDate, timeAgo } from '../lib/data'
+import type { Connection, InvokeResult, PageFreshness, PageSummary, Space } from '../types'
+
+type Tab = 'health' | 'spaces' | 'connections'
+
+/** Where owners keep the portal alive: page health first, then spaces and API connections. */
+export function Hub({ onCompose }: { onCompose: () => void }) {
+  const [params, setParams] = useSearchParams()
+  const tab = (params.get('tab') as Tab) || 'health'
+  return (
+    <main className="animate-fade-in mx-auto max-w-[1040px] px-6 py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-large-title font-semibold">Hub</h1>
+          <p className="mt-1 text-subheadline text-secondary">Keep pages true, organise spaces, connect APIs.</p>
+        </div>
+        <Button variant="primary" onClick={onCompose}>
+          <Icon name="wand" size={15} /> Draft a page with Devin
+        </Button>
+      </div>
+      <div className="mt-8">
+        <Segmented
+          value={tab}
+          onChange={(t) => setParams(t === 'health' ? {} : { tab: t })}
+          options={[
+            { value: 'health', label: 'Health' },
+            { value: 'spaces', label: 'Spaces' },
+            { value: 'connections', label: 'Connections' },
+          ]}
+        />
+      </div>
+      <div className="mt-8">
+        {tab === 'health' && <Health />}
+        {tab === 'spaces' && <Spaces />}
+        {tab === 'connections' && <Connections />}
+      </div>
+    </main>
+  )
+}
+
+// ---- Health: feature 2 made visible ---------------------------------------------------------
+
+function Health() {
+  const [rows, setRows] = useState<PageFreshness[] | null>(null)
+  const [running, setRunning] = useState(false)
+  const toast = useToast()
+  useEffect(() => {
+    api.freshness().then(setRows).catch(() => setRows([]))
+  }, [])
+
+  const runNow = async () => {
+    setRunning(true)
+    try {
+      setRows(await api.runFreshness())
+      toast({ text: 'Every live view was checked just now', tone: 'ok' })
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  if (!rows) return <SkeletonRows n={4} />
+  const broken = rows.filter((r) => r.blocks.some((b) => b.status === 'BROKEN' || b.status === 'ERROR')).length
+  const overdue = rows.filter((r) => r.reviewState === 'overdue').length
+  const healthy = rows.filter((r) => r.issues.length === 0).length
+  const lastCheck = rows.map((r) => r.checkedAt).filter(Boolean).sort().pop()
+
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3">
+        <Tile n={healthy} label="pages need nothing" tone="ok" />
+        <Tile n={broken} label={broken === 1 ? 'page has a broken view' : 'pages have broken views'} tone={broken ? 'error' : 'muted'} />
+        <Tile n={overdue} label={overdue === 1 ? 'page is past its review date' : 'pages are past their review date'} tone={overdue ? 'warning' : 'muted'} />
+      </div>
+      <div className="mt-8 mb-3 flex items-center justify-between">
+        <span className="text-footnote text-tertiary">
+          {lastCheck ? `Checked ${timeAgo(lastCheck)} · the guardian re-checks on a schedule` : 'Not checked yet'}
+        </span>
+        <Button size="sm" onClick={runNow} disabled={running}>
+          <Icon name="refresh" size={14} className={running ? 'animate-spin' : ''} /> {running ? 'Checking…' : 'Check now'}
+        </Button>
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState icon="heart-pulse" title="No published pages yet" />
+      ) : (
+        <div className="divide-y divide-stroke-light rounded-xl border border-stroke-light">
+          {rows.map((r) => {
+            const bad = r.blocks.find((b) => b.status === 'BROKEN' || b.status === 'ERROR') ?? r.blocks.find((b) => b.status === 'CHANGED')
+            return (
+              <div key={r.pageId} className="flex items-start gap-4 px-5 py-4">
+                <div className="pt-0.5">
+                  <FreshnessRing score={r.score} level={r.level} size={28} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <Link to={`/s/${r.spaceSlug}/${r.pageSlug}`} className="truncate text-[15px] font-medium hover:underline">
+                      {r.title}
+                    </Link>
+                    <span className="text-caption text-tertiary tabular-nums">{r.score}</span>
+                  </div>
+                  {r.issues.length === 0 ? (
+                    <div className="mt-0.5 text-footnote text-tertiary">
+                      All views live and matching{r.reviewBy ? ` · review by ${formatDate(r.reviewBy)}` : ''}
+                    </div>
+                  ) : (
+                    <ul className="mt-1 space-y-0.5">
+                      {r.issues.slice(0, 3).map((i) => (
+                        <li key={i} className="text-footnote text-secondary">{i}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {bad && bad.missing.length > 0 && (
+                    <div className="mt-1.5 font-mono text-caption2 text-tertiary">no longer returned: {bad.missing.slice(0, 3).join(', ')}</div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-3 text-footnote">
+                  {r.owner && <span className="hidden text-tertiary sm:inline">{r.owner}</span>}
+                  <Link
+                    to={`/studio/${r.pageId}${bad ? `?block=${bad.blockId}` : ''}`}
+                    className={cx('rounded-full px-3 py-1 font-medium', r.issues.length ? 'bg-accent text-white' : 'text-accent hover:bg-accent-tint')}
+                  >
+                    {r.issues.length ? 'Fix in Studio' : 'Open'}
+                  </Link>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Tile({ n, label, tone }: { n: number; label: string; tone: 'ok' | 'warning' | 'error' | 'muted' }) {
+  const color = { ok: 'var(--color-healthy)', warning: 'var(--color-warning)', error: 'var(--color-critical)', muted: 'var(--color-text-primary)' }[tone]
+  return (
+    <div className="rounded-xl bg-surface-secondary px-5 py-4">
+      <div className="text-[32px] leading-none font-semibold tabular-nums" style={{ color }}>{n}</div>
+      <div className="mt-1.5 text-footnote text-secondary">{label}</div>
+    </div>
+  )
+}
+
+// ---- Spaces ---------------------------------------------------------------------------------
+
+function Spaces() {
+  const [spaces, setSpaces] = useState<Space[] | null>(null)
+  const [pages, setPages] = useState<PageSummary[]>([])
+  const [editing, setEditing] = useState<Partial<Space> | null>(null)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const load = useCallback(() => {
+    api.spaces().then(setSpaces)
+    api.allPages().then(setPages)
+  }, [])
+  useEffect(load, [load])
+
+  const newPage = async (spaceId: string) => {
+    const p = await api.createPage({ spaceId, title: 'Untitled page' })
+    navigate(`/studio/${p.id}`)
+  }
+  const removePage = async (p: PageSummary) => {
+    if (!window.confirm(`Delete "${p.title}"? Readers lose it at once.`)) return
+    await api.deletePage(p.id)
+    toast({ text: 'Page deleted', tone: 'ok' })
+    load()
+  }
+
+  if (!spaces) return <SkeletonRows n={4} />
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button onClick={() => setEditing({ accent: 'blue', order: spaces.length + 1 })}>
+          <Icon name="plus" size={15} /> New space
+        </Button>
+      </div>
+      {spaces.map((s) => {
+        const mine = pages.filter((p) => p.spaceId === s.id).sort((a, b) => (a.section ?? '').localeCompare(b.section ?? '') || a.order - b.order)
+        return (
+          <section key={s.id} className="rounded-xl border border-stroke-light">
+            <div className="flex items-center gap-3 border-b border-stroke-light px-5 py-3.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md" style={{ background: accentTint(s.accent), color: accentVar(s.accent) }}>
+                {s.icon || s.name.charAt(0)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <Link to={`/s/${s.slug}`} className="text-[15px] font-semibold hover:underline">{s.name}</Link>
+                {s.tagline && <div className="truncate text-caption text-tertiary">{s.tagline}</div>}
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(s)}>Edit</Button>
+              <Button size="sm" onClick={() => newPage(s.id)}><Icon name="plus" size={13} /> Page</Button>
+            </div>
+            {mine.length === 0 ? (
+              <div className="px-5 py-4 text-footnote text-tertiary">No pages yet.</div>
+            ) : (
+              <ul className="divide-y divide-stroke-light">
+                {mine.map((p) => (
+                  <li key={p.id} className="group flex items-center gap-3 px-5 py-2.5 text-footnote">
+                    <Icon name="doc" size={15} className="text-tertiary" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="text-[14px]">{p.title}</span>
+                      {p.section && <span className="ml-2 text-tertiary">{p.section}</span>}
+                      {s.landingPageId === p.id && <span className="ml-2 rounded-full bg-surface-secondary px-2 py-0.5 text-caption2 text-secondary">Landing</span>}
+                    </span>
+                    {!p.published ? (
+                      <span className="rounded-full bg-warning-tint px-2 py-0.5 text-caption2 font-medium text-warning">Draft</span>
+                    ) : p.unpublishedChanges ? (
+                      <span className="rounded-full bg-accent-tint px-2 py-0.5 text-caption2 font-medium text-accent">Unpublished edits</span>
+                    ) : null}
+                    <span className="w-20 text-right text-tertiary tabular-nums">{p.views} views</span>
+                    <Link to={`/studio/${p.id}`} className="font-medium text-accent hover:underline">Edit</Link>
+                    <button onClick={() => removePage(p)} className="text-tertiary opacity-0 transition hover:text-critical group-hover:opacity-100" aria-label="Delete page">
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      })}
+      {editing && (
+        <Modal onClose={() => setEditing(null)} width="max-w-md">
+          <SpaceForm initial={editing} pages={pages.filter((p) => p.spaceId === editing.id && p.published)} onSaved={load} />
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages: PageSummary[]; onSaved: () => void }) {
+  const close = useOverlayClose()
+  const toast = useToast()
+  const [s, setS] = useState<Partial<Space>>(initial)
+  const set = (k: keyof Space, v: unknown) => setS((x) => ({ ...x, [k]: v }))
+  const save = async () => {
+    try {
+      if (s.id) await api.updateSpace(s as Space)
+      else await api.createSpace(s)
+      onSaved()
+      close()
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+    }
+  }
+  const remove = async () => {
+    if (!s.id || !window.confirm(`Delete the space "${s.name}" and all its pages?`)) return
+    await api.deleteSpace(s.id)
+    onSaved()
+    close()
+  }
+  return (
+    <div className="space-y-4 p-6">
+      <div className="text-[17px] font-semibold">{s.id ? 'Edit space' : 'New space'}</div>
+      <div className="grid grid-cols-[4rem_1fr] gap-3">
+        <Labeled label="Icon"><input className="field text-center text-[18px]" value={s.icon ?? ''} onChange={(e) => set('icon', e.target.value)} maxLength={4} /></Labeled>
+        <Labeled label="Name"><input autoFocus className="field" value={s.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="Guardrail authors" /></Labeled>
+      </div>
+      <Labeled label="Who it is for"><input className="field" value={s.tagline ?? ''} onChange={(e) => set('tagline', e.target.value)} placeholder="One line readers recognise themselves in" /></Labeled>
+      <Labeled label="Colour">
+        <div className="flex gap-2">
+          {ACCENTS.map((a) => (
+            <button key={a} onClick={() => set('accent', a)} aria-label={a}
+              className={cx('h-7 w-7 rounded-full transition', s.accent === a && 'ring-2 ring-offset-2 ring-offset-surface')}
+              style={{ background: accentVar(a), ['--tw-ring-color' as string]: accentVar(a) }} />
+          ))}
+        </div>
+      </Labeled>
+      {s.id && (
+        <Labeled label="Landing page">
+          <select className="field" value={s.landingPageId ?? ''} onChange={(e) => set('landingPageId', e.target.value || undefined)}>
+            <option value="">A list of the space's pages</option>
+            {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </Labeled>
+      )}
+      <Labeled label="Order on the home page"><input type="number" className="field" value={s.order ?? 0} onChange={(e) => set('order', Number(e.target.value))} /></Labeled>
+      <div className="flex items-center gap-2 pt-2">
+        {s.id && <Button variant="ghost" className="text-critical" onClick={remove}>Delete</Button>}
+        <div className="flex-1" />
+        <Button onClick={close}>Cancel</Button>
+        <Button variant="primary" onClick={save} disabled={!s.name?.trim()}>Save</Button>
+      </div>
+    </div>
+  )
+}
+
+// ---- Connections ----------------------------------------------------------------------------
+
+function Connections() {
+  const [list, setList] = useState<Connection[] | null>(null)
+  const [editing, setEditing] = useState<Partial<Connection> | null>(null)
+  const load = useCallback(() => {
+    api.connections().then(setList)
+  }, [])
+  useEffect(load, [load])
+  if (!list) return <SkeletonRows n={3} />
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <p className="max-w-xl text-footnote text-secondary">
+          A connection is an API pages can read from. Secrets stay on the server: name the environment variable that holds the key, never the key itself.
+        </p>
+        <Button onClick={() => setEditing({ authHeader: 'Authorization', authScheme: 'Bearer' })}>
+          <Icon name="plus" size={15} /> New connection
+        </Button>
+      </div>
+      {list.length === 0 ? (
+        <EmptyState icon="plug" title="No connections yet" message="Add the first API your pages will read from." />
+      ) : (
+        <div className="divide-y divide-stroke-light rounded-xl border border-stroke-light">
+          {list.map((c) => (
+            <div key={c.id} className="flex items-center gap-4 px-5 py-3.5">
+              <Icon name="plug" size={18} className="text-tertiary" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-medium">{c.name}</div>
+                <div className="truncate font-mono text-caption text-tertiary">{c.baseUrl}</div>
+              </div>
+              {c.openApiPath && <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-caption2 text-secondary">OpenAPI</span>}
+              {c.secretEnv && <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-caption2 text-secondary">Secret: {c.secretEnv}</span>}
+              <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>Edit</Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {editing && (
+        <Modal onClose={() => setEditing(null)} width="max-w-lg">
+          <ConnectionForm initial={editing} onSaved={load} />
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function ConnectionForm({ initial, onSaved }: { initial: Partial<Connection>; onSaved: () => void }) {
+  const close = useOverlayClose()
+  const toast = useToast()
+  const [c, setC] = useState<Partial<Connection>>(initial)
+  const [headers, setHeaders] = useState(Object.entries(initial.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n'))
+  const [test, setTest] = useState<InvokeResult | null>(null)
+  const set = (k: keyof Connection, v: string) => setC((x) => ({ ...x, [k]: v }))
+  const parsedHeaders = () =>
+    Object.fromEntries(
+      headers.split('\n').map((l) => l.split(':')).filter((p) => p.length >= 2 && p[0].trim()).map(([k, ...v]) => [k.trim(), v.join(':').trim()]),
+    )
+  const save = async () => {
+    try {
+      const body = { ...c, headers: parsedHeaders() }
+      const saved = c.id ? await api.updateConnection(body as Connection) : await api.createConnection(body)
+      setC(saved)
+      onSaved()
+      return saved
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+      return null
+    }
+  }
+  const runTest = async () => {
+    const saved = await save()
+    if (saved) setTest(await api.testConnection(saved.id))
+  }
+  const remove = async () => {
+    if (!c.id || !window.confirm(`Delete "${c.name}"? Pages that use it will stop loading.`)) return
+    await api.deleteConnection(c.id)
+    onSaved()
+    close()
+  }
+  return (
+    <div className="space-y-4 p-6">
+      <div className="text-[17px] font-semibold">{c.id ? 'Edit connection' : 'New connection'}</div>
+      <Labeled label="Name"><input autoFocus className="field" value={c.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="Guardrails API" /></Labeled>
+      <Labeled label="Base URL"><input className="field field-mono" value={c.baseUrl ?? ''} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://guardrails.internal/api" /></Labeled>
+      <Labeled label="What it serves (helps Devin pick the right calls)"><input className="field" value={c.description ?? ''} onChange={(e) => set('description', e.target.value)} /></Labeled>
+      <Labeled label="OpenAPI document (path or URL)"><input className="field field-mono" value={c.openApiPath ?? ''} onChange={(e) => set('openApiPath', e.target.value)} placeholder="/openapi.json" /></Labeled>
+      <div className="grid grid-cols-3 gap-3">
+        <Labeled label="Secret variable"><input className="field field-mono" value={c.secretEnv ?? ''} onChange={(e) => set('secretEnv', e.target.value)} placeholder="GUARDRAILS_TOKEN" /></Labeled>
+        <Labeled label="Header"><input className="field field-mono" value={c.authHeader ?? ''} onChange={(e) => set('authHeader', e.target.value)} /></Labeled>
+        <Labeled label="Scheme"><input className="field field-mono" value={c.authScheme ?? ''} onChange={(e) => set('authScheme', e.target.value)} /></Labeled>
+      </div>
+      <Labeled label="Extra headers (one per line, Name: value)"><textarea rows={2} className="field field-mono" value={headers} onChange={(e) => setHeaders(e.target.value)} /></Labeled>
+      {test && (
+        <div className={cx('rounded-md px-3 py-2 text-footnote', test.ok ? 'bg-healthy-tint text-healthy' : 'bg-critical-tint text-critical')}>
+          {test.ok ? `Connected · ${test.status} in ${test.durationMs} ms` : test.error}
+        </div>
+      )}
+      <div className="flex items-center gap-2 pt-2">
+        {c.id && <Button variant="ghost" className="text-critical" onClick={remove}>Delete</Button>}
+        <div className="flex-1" />
+        <Button onClick={runTest} disabled={!c.name || !c.baseUrl}>Test</Button>
+        <Button variant="primary" onClick={async () => (await save()) && close()} disabled={!c.name || !c.baseUrl}>Save</Button>
+      </div>
+    </div>
+  )
+}
+
+function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-caption font-medium text-secondary">{label}</span>
+      {children}
+    </label>
+  )
+}
