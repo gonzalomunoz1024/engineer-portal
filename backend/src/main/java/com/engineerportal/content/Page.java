@@ -1,5 +1,6 @@
 package com.engineerportal.content;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.springframework.data.annotation.Id;
@@ -25,14 +26,17 @@ public record Page(
         Instant publishedAt,
         long views) {
 
+    @JsonIgnore
     public boolean isPublished() {
         return published != null;
     }
 
+    @JsonIgnore
     public boolean hasUnpublishedChanges() {
         return published == null || !published.equals(draft);
     }
 
+    @JsonIgnore
     public PageContent visible() {
         return published != null ? published : draft;
     }

@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { useToast } from '../components/Toast'
+import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Icon } from '../components/ui/Icons'
+import { Skeleton } from '../components/ui/Skeleton'
+import { accentTint, accentVar } from '../lib/accent'
+import { api } from '../lib/api'
+import { cx } from '../lib/cx'
+import { persona } from '../lib/persona'
+import type { PageSummary, Space } from '../types'
+import { NotFound } from './NotFound'
+import { Reader } from './Reader'
+
+/** A space: a slim rail of its pages on the left, the page (or the landing page) on the right. */
+export function SpaceView({ onCompose }: { onCompose: () => void }) {
+  const { space: spaceSlug = '', page: pageSlug } = useParams()
+  const [space, setSpace] = useState<Space | null>(null)
+  const [pages, setPages] = useState<PageSummary[] | null>(null)
+  const [missing, setMissing] = useState(false)
+  const navigate = useNavigate()
+  const toast = useToast()
+
+  useEffect(() => {
+    setSpace(null)
+    setPages(null)
+    setMissing(false)
+    api.space(spaceSlug).then((s) => {
+      setSpace(s)
+      persona.set(s.slug)
+    }).catch(() => setMissing(true))
+    api.pages(spaceSlug).then(setPages).catch(() => setPages([]))
+  }, [spaceSlug])
+
+  const published = useMemo(() => (pages ?? []).filter((p) => p.published), [pages])
+  const landing = published.find((p) => p.id === space?.landingPageId)
+  const shownSlug = pageSlug ?? landing?.slug
+
+  const sections = useMemo(() => {
+    const groups = new Map<string, PageSummary[]>()
+    for (const p of published) {
+      if (p.id === space?.landingPageId) continue
+      const key = p.section ?? ''
+      groups.set(key, [...(groups.get(key) ?? []), p])
+    }
+    const first = (ps: PageSummary[]) => Math.min(...ps.map((p) => p.order))
+    return [...groups.entries()].sort((a, b) => first(a[1]) - first(b[1]))
+  }, [published, space])
+
+  if (missing) return <NotFound message="This space does not exist." />
+
+  const newPage = async () => {
+    if (!space) return
+    try {
+      const p = await api.createPage({ spaceId: space.id, title: 'Untitled page' })
+      navigate(`/studio/${p.id}`)
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[1280px] gap-10 px-5">
+      <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto py-8 md:flex">
+        {space ? (
+          <Link to={`/s/${space.slug}`} className="mb-6 flex items-center gap-2.5">
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[16px]"
+              style={{ background: accentTint(space.accent), color: accentVar(space.accent) }}
+            >
+              {space.icon || space.name.charAt(0)}
+            </span>
+            <span className="text-[15px] font-semibold leading-tight tracking-tight">{space.name}</span>
+          </Link>
+        ) : (
+          <Skeleton className="mb-6 h-8 w-40" />
+        )}
+
+        <nav className="flex-1 space-y-5">
+          {landing && <RailLink to={`/s/${spaceSlug}/${landing.slug}`} active={shownSlug === landing.slug} label="Overview" />}
+          {sections.map(([section, items]) => (
+            <div key={section}>
+              {section && <div className="mb-1.5 px-2.5 text-caption font-medium text-tertiary">{section}</div>}
+              <div className="space-y-0.5">
+                {items.map((p) => (
+                  <RailLink key={p.id} to={`/s/${spaceSlug}/${p.slug}`} active={shownSlug === p.slug} label={p.title} />
+                ))}
+              </div>
+            </div>
+          ))}
+          {pages === null && <Skeleton className="h-24" />}
+        </nav>
+
+        <div className="mt-6 space-y-1 border-t border-stroke-light pt-4">
+          <button onClick={newPage} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-footnote text-secondary hover:bg-surface-secondary hover:text-primary">
+            <Icon name="plus" size={15} /> New page
+          </button>
+          <button onClick={onCompose} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-footnote text-secondary hover:bg-surface-secondary hover:text-primary">
+            <Icon name="wand" size={15} /> Draft with Devin
+          </button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 py-10">
+        {space && shownSlug ? (
+          <Reader key={`${spaceSlug}/${shownSlug}`} spaceSlug={spaceSlug} pageSlug={shownSlug} />
+        ) : space && pages ? (
+          <SpaceIndex space={space} pages={published} onNew={newPage} onCompose={onCompose} />
+        ) : (
+          <div className="mx-auto max-w-[720px] space-y-4">
+            <Skeleton className="h-12 w-2/3" />
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="mt-10 h-40" />
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function RailLink({ to, label, active }: { to: string; label: string; active: boolean }) {
+  return (
+    <NavLink
+      to={to}
+      className={cx(
+        'block truncate rounded-md px-2.5 py-1.5 text-[14px] transition-colors',
+        active ? 'bg-accent-tint font-medium text-accent' : 'text-secondary hover:bg-surface-secondary hover:text-primary',
+      )}
+    >
+      {label}
+    </NavLink>
+  )
+}
+
+function SpaceIndex({
+  space,
+  pages,
+  onNew,
+  onCompose,
+}: {
+  space: Space
+  pages: PageSummary[]
+  onNew: () => void
+  onCompose: () => void
+}) {
+  return (
+    <div className="animate-fade-in mx-auto max-w-[720px]">
+      <h1 className="text-[40px] leading-tight font-semibold tracking-[-0.03em]">{space.name}</h1>
+      {space.tagline && <p className="mt-2 text-title3 text-secondary">{space.tagline}</p>}
+      {pages.length === 0 ? (
+        <div className="mt-12 rounded-xl border border-dashed border-stroke p-2">
+          <EmptyState icon="doc" title="No pages yet" message="Start from a live API in the Studio, or describe the page and let Devin draft it." />
+          <div className="flex justify-center gap-2 pb-8">
+            <Button variant="primary" onClick={onNew}>
+              <Icon name="plus" size={15} /> New page
+            </Button>
+            <Button onClick={onCompose}>
+              <Icon name="wand" size={15} /> Draft with Devin
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-10 grid gap-3">
+          {pages.map((p) => (
+            <Link
+              key={p.id}
+              to={`/s/${space.slug}/${p.slug}`}
+              className="group rounded-lg border border-stroke-light px-5 py-4 transition hover:border-stroke hover:shadow-card"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[17px] font-medium">{p.title}</span>
+                <Icon name="arrow-right" size={16} className="text-tertiary transition group-hover:translate-x-0.5" />
+              </div>
+              {p.summary && <div className="mt-1 text-footnote text-secondary">{p.summary}</div>}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

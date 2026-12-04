@@ -251,7 +251,8 @@ public class FreshnessService {
         List<String> issues = new ArrayList<>();
         for (BlockCheck c : current)
             if (!"OK".equals(c.status())) issues.add((c.blockTitle() == null ? "A view" : c.blockTitle()) + ": " + c.message());
-        if ("overdue".equals(reviewState)) issues.add("Review was due " + page.reviewBy());
+        if ("overdue".equals(reviewState))
+            issues.add("Review was due " + page.reviewBy().format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)));
         if ("unset".equals(reviewState)) issues.add("No review date set");
         long unhelpful = fb.size() - helpful;
         if (unhelpful > 0) issues.add(unhelpful + " reader" + (unhelpful == 1 ? "" : "s") + " found this unhelpful");
