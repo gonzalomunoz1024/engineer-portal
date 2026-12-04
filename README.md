@@ -8,6 +8,12 @@ list, details, code, text). Authors build pages in the **Studio** by pointing an
 request, pick the list, click the fields to bind. Nothing about a page, space or API lives in code,
 so adding or changing a view never needs a deploy.
 
+| Reader | Studio |
+| --- | --- |
+| ![Reader](docs/screenshots/reader.png) | ![Studio](docs/screenshots/studio.png) |
+| **Home** | **Hub** |
+| ![Home](docs/screenshots/home.png) | ![Hub](docs/screenshots/hub.png) |
+
 ## What is in it
 
 | Area | What it does |
