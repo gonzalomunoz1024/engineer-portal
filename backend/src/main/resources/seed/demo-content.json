@@ -1,0 +1,158 @@
+{
+  "connections": [
+    {
+      "id": "demo-platform",
+      "name": "Platform API (demo)",
+      "description": "Guardrails, evaluations, exemptions, workflow registry and platform health. Served by the portal's own demo API.",
+      "baseUrl": "{{self}}/mock",
+      "openApiPath": "/openapi.json"
+    }
+  ],
+  "spaces": [
+    {
+      "slug": "infrastructure-consumers", "name": "Infrastructure consumers", "icon": "🏗️", "accent": "blue", "order": 1,
+      "tagline": "App teams requesting infrastructure: evaluations, results and exemptions",
+      "pages": [
+        {
+          "slug": "start-here", "landing": true, "section": null, "order": 0, "owner": "platform-enablement", "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Infrastructure consumers",
+            "summary": "Everything an app team needs to get infrastructure through guardrails.",
+            "blocks": [
+              { "type": "prose", "markdown": "Every resource you request is checked against **guardrails** before it is created. Most pass on the first try. When one fails, this space shows you why, and how to fix it or ask for an exemption." },
+              { "type": "stat", "title": "Pass rate, last 24 hours", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations/stats" }, "options": { "bind": { "value": "passRate" }, "format": "percent", "label": "of evaluations passed" } },
+              { "type": "stat", "title": "Open exemptions", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations/stats" }, "options": { "bind": { "value": "openExemptions" }, "label": "across all teams" } },
+              { "type": "callout", "markdown": "Looking for one resource? Open **Looking up results** and paste its id.", "options": { "tone": "info" } }
+            ]
+          }
+        },
+        {
+          "slug": "looking-up-results", "section": "Guardrail evaluation", "order": 2, "owner": "platform-enablement", "reviewBy": "2027-02-01",
+          "content": {
+            "title": "Looking up results",
+            "summary": "The latest guardrail evaluation for any resource, against any suite.",
+            "variables": [
+              { "name": "resourceId", "label": "Resource", "defaultValue": "orders-db-prod" },
+              { "name": "suite", "label": "Suite", "defaultValue": "baseline" }
+            ],
+            "blocks": [
+              { "type": "prose", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations", "params": { "resourceId": "{{resourceId}}", "suite": "{{suite}}" } }, "markdown": "**{{data.resourceId}}** was last evaluated against the **{{data.suite}}** suite: {{data.summary.passed}} passed, {{data.summary.failed}} failed and {{data.summary.warnings}} need attention soon." },
+              { "type": "status", "title": "Guardrails", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations", "params": { "resourceId": "{{resourceId}}", "suite": "{{suite}}" } }, "transform": "results", "options": { "bind": { "name": "guardrail", "status": "status", "detail": "message" } } },
+              { "type": "table", "title": "All results", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations", "params": { "resourceId": "{{resourceId}}", "suite": "{{suite}}" } }, "transform": "results^(status)", "options": { "columns": [ { "field": "guardrail", "label": "Guardrail" }, { "field": "status", "label": "Result" }, { "field": "severity", "label": "Severity" }, { "field": "message", "label": "Message" } ] } }
+            ]
+          }
+        },
+        {
+          "slug": "requesting-an-exemption", "section": "Exemptions", "order": 3, "owner": "risk-office", "reviewBy": "2026-11-15",
+          "content": {
+            "title": "Requesting an exemption",
+            "summary": "When a guardrail cannot be met yet, ask for time. Exemptions expire on their own.",
+            "variables": [ { "name": "team", "label": "Team", "defaultValue": "" } ],
+            "blocks": [
+              { "type": "prose", "markdown": "An exemption lets one resource skip one guardrail until a date. Ask for the shortest window that lets you fix the root cause. Risk reviews requests within two working days." },
+              { "type": "timeline", "title": "Exemptions by expiry", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/exemptions", "params": { "team": "{{team}}" } }, "transform": "$[status != 'expired']^(expiresAt)", "options": { "bind": { "date": "expiresAt", "title": "guardrail", "detail": "team", "kind": "status" } } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "guardrail-authors", "name": "Guardrail authors", "icon": "🛡️", "accent": "violet", "order": 2,
+      "tagline": "Rego, OPA bundles, suites and configuration",
+      "pages": [
+        {
+          "slug": "suites", "section": "Building blocks", "order": 1, "owner": "guardrail-authors", "reviewBy": "2027-01-15",
+          "content": {
+            "title": "Suites",
+            "summary": "Suites group guardrails so consumers evaluate against one name.",
+            "blocks": [
+              { "type": "table", "title": "Published suites", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/suites" }, "options": { "columns": [ { "field": "name", "label": "Suite" }, { "field": "scope", "label": "Applies to" }, { "field": "guardrailCount", "label": "Guardrails" }, { "field": "owner", "label": "Owner" } ] } }
+            ]
+          }
+        },
+        {
+          "slug": "rego-authoring-and-opa-bundles", "section": "Authoring", "order": 2, "owner": "guardrail-authors", "reviewBy": "2027-01-15",
+          "content": {
+            "title": "Rego authoring and OPA bundles",
+            "summary": "How a guardrail is written, bundled and shipped to OPA.",
+            "variables": [ { "name": "guardrail", "label": "Guardrail", "defaultValue": "encryption-at-rest" } ],
+            "blocks": [
+              { "type": "prose", "markdown": "Each guardrail is a Rego package with an `allow` rule and `deny` messages. Below is the live source of the selected guardrail, straight from the bundle." },
+              { "type": "code", "title": "Live policy source", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/policies/{{guardrail}}" }, "transform": "source", "options": { "language": "rego" } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "provider-teams", "name": "Provider teams", "icon": "🧩", "accent": "orange", "order": 3,
+      "tagline": "Workflow publishers: contracts, versions, sandbox and support",
+      "pages": [
+        {
+          "slug": "workflow-contract", "section": "Reference", "order": 1, "owner": "platform-workflows", "reviewBy": "2027-02-20",
+          "content": {
+            "title": "Workflow contract and schema reference",
+            "summary": "The contract every published workflow carries, read live from the registry.",
+            "variables": [ { "name": "workflow", "label": "Workflow", "defaultValue": "provision-database" } ],
+            "blocks": [
+              { "type": "keyvalue", "title": "Contract", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/workflows/{{workflow}}/contract" } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "platform-operators", "name": "Platform operators", "icon": "📟", "accent": "green", "order": 4,
+      "tagline": "SRE: architecture, health, runbooks and configuration",
+      "pages": [
+        {
+          "slug": "health", "landing": true, "order": 0, "owner": "platform-sre", "reviewBy": "2027-01-31",
+          "content": {
+            "title": "Health, observability and alerting",
+            "summary": "The platform right now, then the last two weeks.",
+            "blocks": [
+              { "type": "status", "title": "Components", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/platform/health" }, "transform": "components", "options": { "bind": { "name": "name", "status": "status", "detail": "latencyMs" }, "detailSuffix": " ms" } },
+              { "type": "chart", "title": "Evaluations per day", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/evaluations/stats" }, "transform": "trend", "options": { "kind": "bar", "bind": { "x": "day", "y": "passed", "y2": "failed" }, "labels": { "y": "Passed", "y2": "Failed" } } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "security-risk-audit", "name": "Security, risk and audit", "icon": "🔐", "accent": "pink", "order": 5,
+      "tagline": "Authentication and authorization model", "pages": []
+    },
+    {
+      "slug": "developers", "name": "Developers", "icon": "⌘", "accent": "teal", "order": 6,
+      "tagline": "Integrating programmatically: API reference",
+      "pages": [
+        {
+          "slug": "api-reference", "landing": true, "order": 0, "owner": "platform-api", "reviewBy": "2027-03-15",
+          "content": {
+            "title": "API reference",
+            "summary": "Every operation, read from the published OpenAPI document.",
+            "blocks": [
+              { "type": "table", "title": "Operations", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/openapi.json" }, "transform": "$each(paths, function($v, $k) { {'path': $k, 'tag': $v.get.tags[0], 'summary': $v.get.summary} })^(tag, path)", "options": { "columns": [ { "field": "tag", "label": "Area" }, { "field": "path", "label": "Path" }, { "field": "summary", "label": "What it does" } ] } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "leadership", "name": "Leadership and product", "icon": "🧭", "accent": "gray", "order": 7,
+      "tagline": "Roadmap and changelog",
+      "pages": [
+        {
+          "slug": "roadmap", "landing": true, "order": 0, "owner": "platform-product", "reviewBy": "2027-01-10",
+          "content": {
+            "title": "Platform roadmap and changelog",
+            "summary": "What shipped and what is next, from the release plan.",
+            "blocks": [
+              { "type": "timeline", "title": "Releases", "query": { "connectionId": "demo-platform", "method": "GET", "path": "/releases" }, "options": { "bind": { "date": "date", "title": "title", "detail": "version", "kind": "kind" } } }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

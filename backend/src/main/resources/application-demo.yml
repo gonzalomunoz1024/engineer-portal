@@ -1,0 +1,15 @@
+# Demo / local profile: in-memory MongoDB, sample content, quick freshness checks.
+# Run with: ./gradlew bootRun --args='--spring.profiles.active=demo'
+portal:
+  mongo:
+    embedded: true
+  seed:
+    demo: true
+  freshness:
+    interval: PT2M
+management:
+  health:
+    mongo:
+      enabled: false
+    mongodb:
+      enabled: false

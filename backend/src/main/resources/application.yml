@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: engineer-portal
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/engineer_portal}
+    database: ${MONGODB_DATABASE:engineer_portal}
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/engineer_portal}
+      database: ${MONGODB_DATABASE:engineer_portal}
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-null-for-primitives: false
+      fail-on-unknown-properties: false
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+portal:
+  public-url: ${PORTAL_PUBLIC_URL:http://localhost:${server.port}}
+  mongo:
+    # true = in-memory MongoDB wire server (demo / local only, nothing persisted)
+    embedded: false
+    embedded-port: ${PORTAL_EMBEDDED_MONGO_PORT:27018}
+  seed:
+    # load sample spaces, pages and a demo connection into an empty database
+    demo: ${PORTAL_SEED_DEMO:true}
+  invoke:
+    timeout: 15s
+    max-body-bytes: 5242880
+    default-cache-ttl: 30s
+  freshness:
+    enabled: true
+    interval: ${PORTAL_FRESHNESS_INTERVAL:PT10M}
+    review-warning-days: 14
+  devin:
+    # No key = the composer drafts pages locally from the sample response (demo mode)
+    api-key: ${DEVIN_API_KEY:}
+    base-url: ${DEVIN_API_URL:https://api.devin.ai}
+    max-acu-limit: ${DEVIN_MAX_ACU:}
