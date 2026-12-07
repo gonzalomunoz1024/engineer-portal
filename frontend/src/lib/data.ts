@@ -72,10 +72,11 @@ export type Tone = 'ok' | 'warning' | 'error' | 'muted'
 
 export function toneOf(value: unknown): Tone {
   const s = String(value ?? '').toLowerCase()
-  if (/(^|[^a-z])(fail|failed|failing|down|error|critical|red|expired|denied|broken|outage|rejected|unhealthy|non.?compliant)/.test(s)) return 'error'
-  if (/(warn|degraded|pending|slow|amber|yellow|soon|at.?risk|planned|review)/.test(s)) return 'warning'
+  if (/(^|[^a-z])(fail|failed|failing|down|error|critical|red|expired|denied|broken|outage|rejected|unhealthy|non.?compliant|blocked)/.test(s)) return 'error'
+  if (/(retired|superseded)/.test(s)) return 'muted'
+  if (/(warn|degraded|pending|provisioning|running|retrying|in.?progress|beta|canary|deprecated|^open$|slow|amber|yellow|soon|at.?risk|planned|review)/.test(s)) return 'warning'
   if (/(inactive|disabled|unknown)/.test(s)) return 'muted'
-  if (/(pass|ok|healthy|up|success|approved|green|compliant|active|shipped|done|live|true)/.test(s)) return 'ok'
+  if (/(pass|ok|healthy|up|success|approved|green|compliant|active|shipped|done|live|true|succeeded|completed|resolved|current|supported)/.test(s)) return 'ok'
   return 'muted'
 }
 

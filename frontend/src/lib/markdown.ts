@@ -15,12 +15,19 @@ function escapeHtml(s: string): string {
  * {{vars.name}} a page variable; both are marked so readers can tell live words apart.
  */
 export function renderMarkdown(md: string, data?: unknown, vars?: Record<string, string>): string {
-  const withTokens = md.replace(TOKEN, (_, scope: string, path: string) => {
+  // Tokens become plain markers first, so they survive inside code spans and fences, then turn
+  // into highlighted values once markdown has been rendered.
+  const values: string[] = []
+  const withMarkers = md.replace(TOKEN, (_, scope: string, path: string) => {
     const v = scope === 'data' ? getPath(data, path) : vars?.[path]
-    if (v === undefined || v === null) return `<span class="live-token live-token-missing">${escapeHtml(path)}</span>`
-    return `<span class="live-token">${escapeHtml(formatValue(v))}</span>`
+    values.push(
+      v === undefined || v === null
+        ? `<span class="live-token live-token-missing">${escapeHtml(path)}</span>`
+        : `<span class="live-token">${escapeHtml(formatValue(v))}</span>`,
+    )
+    return `zzlivetoken${values.length - 1}zz`
   })
-  const html = marked.parse(withTokens, { async: false }) as string
+  const html = (marked.parse(withMarkers, { async: false }) as string).replace(/zzlivetoken(\d+)zz/g, (_, i) => values[Number(i)])
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] })
 }
 

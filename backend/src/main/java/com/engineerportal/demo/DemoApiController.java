@@ -167,26 +167,384 @@ public class DemoApiController {
                 """.formatted(guardrail.replace('-', '_')));
     }
 
+    // ---- infrastructure consumers ---------------------------------------------------------------
+
+    private static final List<String> REQ_STATUS = List.of("succeeded", "provisioning", "failed", "blocked",
+            "succeeded", "pending-approval", "succeeded", "failed", "succeeded", "retrying");
+    private static final List<String> REQ_TYPES = List.of("postgres-database", "s3-bucket", "k8s-namespace",
+            "redis-cache", "kafka-topic");
+
+    @GetMapping("/resource-types")
+    public List<Map<String, Object>> resourceTypes() {
+        return List.of(
+                type("postgres-database", "provision-database", "Managed Postgres with backups and encryption", "data-protection", 18),
+                type("s3-bucket", "provision-bucket", "Object storage, private by default", "baseline", 2),
+                type("k8s-namespace", "provision-namespace", "Namespace with quotas, network policy and RBAC", "baseline", 4),
+                type("redis-cache", "provision-cache", "In-memory cache inside your VPC", "baseline", 9),
+                type("kafka-topic", "provision-topic", "Topic with schema registry and retention", "data-protection", 3));
+    }
+
+    @GetMapping("/requests")
+    public List<Map<String, Object>> requests(@RequestParam(required = false) String team) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            String t = TEAMS.get(i % TEAMS.size());
+            if (team != null && !team.isBlank() && !team.equals(t)) continue;
+            out.add(request(i));
+        }
+        return out;
+    }
+
+    @GetMapping("/requests/{id}")
+    public Map<String, Object> requestDetail(@PathVariable String id) {
+        int i = Math.floorMod(id.hashCode(), 20);
+        try { i = Integer.parseInt(id.replace("REQ-", "")) - 2400; } catch (NumberFormatException ignored) {}
+        if (i < 0 || i >= 20) i = 2;
+        Map<String, Object> r = request(i);
+        String status = (String) r.get("status");
+        Instant t0 = Instant.parse((String) r.get("submittedAt"));
+        List<Map<String, Object>> steps = new ArrayList<>();
+        steps.add(step(t0, "Submitted", "done", "Request accepted from " + r.get("team")));
+        steps.add(step(t0.plusSeconds(20), "Guardrail evaluation", status.equals("blocked") ? "failed" : "done",
+                status.equals("blocked") ? "Denied by public-ingress-blocked" : "Passed the " + r.get("suite") + " suite"));
+        if (!status.equals("blocked")) {
+            steps.add(step(t0.plusSeconds(60), "Workflow started", "done", r.get("workflow") + " " + "v3.2.0"));
+            steps.add(step(t0.plusSeconds(300), "Provisioning", status.equals("failed") ? "failed"
+                    : status.equals("provisioning") || status.equals("retrying") ? "running" : "done",
+                    status.equals("failed") ? "Quota exceeded in eu-west-1" : "Creating cloud resources"));
+            if (status.equals("succeeded"))
+                steps.add(step(t0.plusSeconds(540), "Ready", "done", "Connection details sent to the team vault"));
+        }
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("steps", steps);
+        if (status.equals("failed"))
+            out.put("error", Map.of("code", "QUOTA_EXCEEDED", "message", "Quota exceeded in eu-west-1",
+                    "fix", "Retry in another approved region, or ask platform-sre to raise the quota"));
+        else if (status.equals("blocked"))
+            out.put("error", Map.of("code", "GUARDRAIL_DENIED", "message", "Denied by public-ingress-blocked",
+                    "fix", "Remove the public endpoint, or request an exemption"));
+        return out;
+    }
+
+    @GetMapping("/requests/errors")
+    public List<Map<String, Object>> errorCatalog() {
+        return List.of(
+                err("GUARDRAIL_DENIED", "A guardrail rejected the request before anything was created", "Read the denial message, change the request, or ask for an exemption"),
+                err("QUOTA_EXCEEDED", "The cloud account has no room for this resource", "Pick another approved region, or ask platform-sre to raise the quota"),
+                err("INVALID_INPUT", "The request does not match the workflow's input schema", "Compare your payload with the workflow contract"),
+                err("WORKFLOW_TIMEOUT", "Provisioning took longer than the workflow allows", "Retry; if it repeats, page the workflow's on-call"),
+                err("DEPENDENCY_UNAVAILABLE", "A service the workflow calls was down", "Check platform health, then retry"));
+    }
+
+    @GetMapping("/findings")
+    public List<Map<String, Object>> findings(@RequestParam(required = false) String team) {
+        String[][] rows = {
+                {"orders-db-prod", "drift", "encryption-at-rest", "KMS key was changed outside the platform", "high", "open", "Re-apply the request, or restore key alias/orders"},
+                {"assets-bucket", "compliance", "public-ingress-blocked", "Bucket policy allows public read", "high", "open", "Remove the public statement from the bucket policy"},
+                {"search-cache", "drift", "tagging-standard", "cost-center tag removed by hand", "medium", "open", "Add the cost-center tag back, or re-apply"},
+                {"identity-ns", "compliance", "iam-least-privilege", "Service account has cluster-admin", "high", "in-progress", "Bind the namespaced role instead"},
+                {"events-topic", "compliance", "backup-retention", "Retention set to 1 day, minimum is 7", "medium", "open", "Raise retention.ms to 7 days"},
+                {"payments-db-stg", "drift", "approved-regions", "Read replica created in us-west-1", "low", "resolved", "Remove the replica or move it to an approved region"},
+                {"mobile-cache", "compliance", "tls-1-2-minimum", "TLS 1.0 still enabled", "medium", "open", "Set minimum TLS version to 1.2"}};
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < rows.length; i++) {
+            String t = TEAMS.get(i % TEAMS.size());
+            if (team != null && !team.isBlank() && !team.equals(t)) continue;
+            Map<String, Object> f = new LinkedHashMap<>();
+            f.put("resource", rows[i][0]);
+            f.put("team", t);
+            f.put("kind", rows[i][1]);
+            f.put("guardrail", rows[i][2]);
+            f.put("finding", rows[i][3]);
+            f.put("severity", rows[i][4]);
+            f.put("status", rows[i][5]);
+            f.put("fix", rows[i][6]);
+            f.put("detectedAt", Instant.parse("2026-12-06T09:00:00Z").minus(i * 9L, ChronoUnit.HOURS).toString());
+            out.add(f);
+        }
+        return out;
+    }
+
+    @GetMapping("/denials")
+    public List<Map<String, Object>> denials(@RequestParam(required = false) String team) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String[][] rows = {
+                {"public-ingress-blocked", "Load balancer is internet-facing", "Set scheme to internal, or front it with the shared edge"},
+                {"approved-regions", "us-west-1 is not an approved region", "Use eu-west-1 or us-east-1"},
+                {"encryption-at-rest", "No KMS key given", "Leave kmsKey empty to get the team default key"},
+                {"cost-center-required", "Missing cost-center tag", "Add tags.cost-center with your team's code"},
+                {"tagging-standard", "Tag owner must be a team, not a person", "Use your team slug in tags.owner"},
+                {"iam-least-privilege", "Role requests wildcard actions", "List the actions the service needs"}};
+        for (int i = 0; i < rows.length; i++) {
+            String t = TEAMS.get((i + 1) % TEAMS.size());
+            if (team != null && !team.isBlank() && !team.equals(t)) continue;
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("requestId", "REQ-" + (2480 + i));
+            d.put("team", t);
+            d.put("guardrail", rows[i][0]);
+            d.put("reason", rows[i][1]);
+            d.put("fix", rows[i][2]);
+            d.put("deniedAt", Instant.parse("2026-12-07T08:00:00Z").minus(i * 5L, ChronoUnit.HOURS).toString());
+            out.add(d);
+        }
+        return out;
+    }
+
+    // ---- guardrail authors --------------------------------------------------------------------
+
+    @GetMapping("/bundles")
+    public List<Map<String, Object>> bundles() {
+        return List.of(
+                bundle("guardrails-core", "1.8.2", 8, true, "2026-12-01T10:00:00Z", "active"),
+                bundle("guardrails-core", "1.8.1", 8, true, "2026-11-18T10:00:00Z", "superseded"),
+                bundle("guardrails-pci", "0.6.0", 5, true, "2026-11-25T14:30:00Z", "active"),
+                bundle("guardrails-data", "0.4.3", 3, true, "2026-11-12T09:15:00Z", "active"),
+                bundle("guardrails-experimental", "0.1.0-rc.2", 2, false, "2026-12-05T16:40:00Z", "canary"));
+    }
+
+    @GetMapping("/configurations")
+    public List<Map<String, Object>> configurations(@RequestParam(required = false) String environment) {
+        String[][] rows = {
+                {"approved-regions", "allowedRegions", "eu-west-1, us-east-1", "prod"},
+                {"approved-regions", "allowedRegions", "eu-west-1, us-east-1, us-west-2", "dev"},
+                {"backup-retention", "minimumDays", "35", "prod"},
+                {"backup-retention", "minimumDays", "7", "dev"},
+                {"tls-1-2-minimum", "minimumVersion", "1.2", "prod"},
+                {"cost-center-required", "tagKey", "cost-center", "prod"},
+                {"iam-least-privilege", "allowWildcards", "false", "prod"},
+                {"iam-least-privilege", "allowWildcards", "true", "dev"}};
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < rows.length; i++) {
+            if (environment != null && !environment.isBlank() && !environment.equals(rows[i][3])) continue;
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("guardrail", rows[i][0]);
+            c.put("key", rows[i][1]);
+            c.put("value", rows[i][2]);
+            c.put("environment", rows[i][3]);
+            c.put("updatedAt", LocalDate.parse("2026-11-02").plusDays(i * 4L).toString());
+            out.add(c);
+        }
+        return out;
+    }
+
+    @GetMapping("/external-services")
+    public List<Map<String, Object>> externalServices() {
+        return List.of(
+                svc("cmdb", "Looks up the owning team and cost center of a resource", "healthy", 38, 300, 4),
+                svc("ip-reputation", "Scores public IPs and CIDR ranges", "healthy", 112, 3600, 1),
+                svc("kms-inventory", "Lists managed keys and their rotation state", "degraded", 920, 600, 2),
+                svc("data-classification", "Returns the data class of a store", "healthy", 61, 900, 3),
+                svc("exemptions", "Checks for an active exemption before denying", "healthy", 24, 60, 8));
+    }
+
+    @GetMapping("/policy-tests")
+    public Map<String, Object> policyTests(@RequestParam(defaultValue = "encryption-at-rest") String guardrail) {
+        int seed = Math.abs(guardrail.hashCode());
+        String[] names = {"allows an encrypted resource", "denies a resource without a key", "denies an empty key id",
+                "allows an exempted resource", "reports a readable message", "handles missing fields"};
+        List<Map<String, Object>> cases = new ArrayList<>();
+        int passed = 0;
+        for (int i = 0; i < names.length; i++) {
+            boolean ok = ((seed >> i) % 5) != 0;
+            if (ok) passed++;
+            cases.add(Map.of("test", "test_" + names[i].replace(' ', '_'), "description", names[i],
+                    "status", ok ? "pass" : "fail", "durationMs", 2 + (seed >> i) % 9));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("guardrail", guardrail);
+        out.put("bundle", "guardrails-core@1.8.3-rc.1");
+        out.put("passed", passed);
+        out.put("failed", names.length - passed);
+        out.put("coverage", 70 + seed % 28);
+        out.put("cases", cases);
+        return out;
+    }
+
+    // ---- provider teams -----------------------------------------------------------------------
+
+    @GetMapping("/workflows")
+    public List<Map<String, Object>> workflows() {
+        return List.of(
+                wf("provision-database", "3.2.0", "platform-data", "active", 41, "data-protection"),
+                wf("provision-bucket", "2.4.1", "platform-storage", "active", 87, "baseline"),
+                wf("provision-namespace", "5.0.0", "platform-k8s", "active", 63, "baseline"),
+                wf("provision-cache", "1.9.0", "platform-data", "active", 22, "baseline"),
+                wf("provision-topic", "2.1.3", "platform-streaming", "active", 35, "data-protection"),
+                wf("provision-vm", "1.12.0", "platform-compute", "deprecated", 6, "baseline"));
+    }
+
+    @GetMapping("/workflows/{name}/schema")
+    public List<Map<String, Object>> schema(@PathVariable String name) {
+        return List.of(
+                field("name", "string", true, "Lowercase, 3 to 40 characters; becomes part of the resource id"),
+                field("team", "string", true, "Owning team slug; used for cost and on-call routing"),
+                field("environment", "enum", true, "dev, staging or prod"),
+                field("region", "enum", true, "One of the approved regions for the environment"),
+                field("size", "enum", false, "small, medium or large; defaults to small"),
+                field("tags", "map", false, "Extra tags; cost-center is added from the team when missing"),
+                field("kmsKey", "string", false, "Leave empty to use the team's default key"));
+    }
+
+    @GetMapping("/workflows/{name}/versions")
+    public List<Map<String, Object>> versions(@PathVariable String name) {
+        return List.of(
+                ver("4.0.0-beta.1", "2027-01-12", "beta", "Typed outputs; drops the legacy size names"),
+                ver("3.2.0", "2026-11-20", "current", "Adds kmsKey input"),
+                ver("3.1.4", "2026-09-30", "supported", "Retry on transient quota errors"),
+                ver("2.8.0", "2026-03-02", "deprecated", "Sunsets 2027-03-01; move to 3.x"),
+                ver("1.6.2", "2025-07-14", "retired", "Requests now fail with VERSION_RETIRED"));
+    }
+
+    @GetMapping("/workflows/{name}/guardrails")
+    public List<Map<String, Object>> attached(@PathVariable String name) {
+        return List.of(
+                att("encryption-at-rest", "data-protection", "block", "before provisioning"),
+                att("approved-regions", "baseline", "block", "before provisioning"),
+                att("tagging-standard", "baseline", "warn", "before provisioning"),
+                att("public-ingress-blocked", "baseline", "block", "before provisioning"),
+                att("backup-retention", "data-protection", "block", "after provisioning"),
+                att("cost-center-required", "data-protection", "warn", "after provisioning"));
+    }
+
+    @GetMapping("/sandbox")
+    public List<Map<String, Object>> sandbox() {
+        return List.of(
+                Map.of("name", "sandbox-eu", "status", "healthy", "detail", "Resets nightly at 02:00 UTC"),
+                Map.of("name", "sandbox-us", "status", "healthy", "detail", "Resets nightly at 07:00 UTC"),
+                Map.of("name", "mock-cloud", "status", "degraded", "detail", "Slow responses from the fake S3 API"));
+    }
+
+    @GetMapping("/sandbox/runs")
+    public List<Map<String, Object>> sandboxRuns(@RequestParam(required = false) String workflow) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String[] st = {"passed", "passed", "failed", "passed", "running", "passed", "failed", "passed"};
+        for (int i = 0; i < st.length; i++) {
+            String w = workflows().get(i % 5).get("name").toString();
+            if (workflow != null && !workflow.isBlank() && !workflow.equals(w)) continue;
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("run", "SBX-" + (910 + i));
+            r.put("workflow", w);
+            r.put("version", i % 3 == 0 ? "4.0.0-beta.1" : "3.2.0");
+            r.put("status", st[i]);
+            r.put("durationSeconds", 40 + i * 13);
+            r.put("startedAt", Instant.parse("2026-12-07T13:00:00Z").minus(i * 95L, ChronoUnit.MINUTES).toString());
+            out.add(r);
+        }
+        return out;
+    }
+
+    @GetMapping("/oncall")
+    public List<Map<String, Object>> oncall() {
+        return List.of(
+                oc("platform-data", "provision-database, provision-cache", "Priya N.", "Marco R.", "#platform-data", "2026-12-09T09:00:00Z"),
+                oc("platform-storage", "provision-bucket", "Lena K.", "Tom A.", "#platform-storage", "2026-12-08T09:00:00Z"),
+                oc("platform-k8s", "provision-namespace", "Sam O.", "Yuki T.", "#platform-k8s", "2026-12-11T09:00:00Z"),
+                oc("platform-streaming", "provision-topic", "Ana M.", "Dev P.", "#platform-streaming", "2026-12-10T09:00:00Z"),
+                oc("platform-sre", "Orchestrator, Registry, OPA", "Chris B.", "Noor H.", "#platform-sre", "2026-12-08T17:00:00Z"));
+    }
+
+    @GetMapping("/support/tiers")
+    public List<Map<String, Object>> supportTiers() {
+        return List.of(
+                Map.of("severity", "SEV1", "meaning", "Production provisioning is down for many teams", "response", "15 min, paged", "channel", "Page the workflow on-call"),
+                Map.of("severity", "SEV2", "meaning", "One workflow fails for one team in production", "response", "1 hour", "channel", "Team Slack channel"),
+                Map.of("severity", "SEV3", "meaning", "Non-production failure or a question", "response", "Next working day", "channel", "Support ticket"),
+                Map.of("severity", "SEV4", "meaning", "Feature request or docs gap", "response", "Weekly triage", "channel", "Backlog"));
+    }
+
     @GetMapping("/openapi.json")
     public Map<String, Object> openapi() {
         return Map.of(
                 "openapi", "3.0.3",
                 "info", Map.of("title", "Platform demo API", "version", "1.0.0"),
-                "paths", Map.of(
-                        "/suites", Map.of("get", op("Guardrails", "List guardrail suites")),
-                        "/evaluations", Map.of("get", op("Evaluations", "Latest evaluation of a resource against a suite",
-                                param("resourceId", true), param("suite", false))),
-                        "/evaluations/stats", Map.of("get", op("Evaluations", "Platform-wide evaluation statistics")),
-                        "/exemptions", Map.of("get", op("Exemptions", "List exemptions", param("team", false))),
-                        "/platform/health", Map.of("get", op("Platform", "Component health")),
-                        "/releases", Map.of("get", op("Platform", "Roadmap and releases")),
-                        "/workflows/{name}/contract", Map.of("get", op("Workflows", "Workflow contract",
-                                Map.of("name", "name", "in", "path", "required", true))),
-                        "/policies/{guardrail}", Map.of("get", op("Guardrails", "Rego source of a guardrail",
-                                Map.of("name", "guardrail", "in", "path", "required", true)))));
+                "paths", Map.ofEntries(
+                        Map.entry("/suites", Map.of("get", op("Guardrails", "List guardrail suites"))),
+                        Map.entry("/evaluations", Map.of("get", op("Evaluations", "Latest evaluation of a resource against a suite",
+                                param("resourceId", true), param("suite", false)))),
+                        Map.entry("/evaluations/stats", Map.of("get", op("Evaluations", "Platform-wide evaluation statistics"))),
+                        Map.entry("/exemptions", Map.of("get", op("Exemptions", "List exemptions", param("team", false)))),
+                        Map.entry("/platform/health", Map.of("get", op("Platform", "Component health"))),
+                        Map.entry("/releases", Map.of("get", op("Platform", "Roadmap and releases"))),
+                        Map.entry("/resource-types", Map.of("get", op("Requests", "Resource types you can request"))),
+                        Map.entry("/requests", Map.of("get", op("Requests", "Resource requests", param("team", false)))),
+                        Map.entry("/requests/{id}", Map.of("get", op("Requests", "One request with its steps", pathParam("id")))),
+                        Map.entry("/requests/errors", Map.of("get", op("Requests", "Error codes and fixes"))),
+                        Map.entry("/findings", Map.of("get", op("Requests", "Drift and compliance findings", param("team", false)))),
+                        Map.entry("/denials", Map.of("get", op("Requests", "Requests dropped by a guardrail", param("team", false)))),
+                        Map.entry("/bundles", Map.of("get", op("Guardrails", "OPA bundles"))),
+                        Map.entry("/configurations", Map.of("get", op("Guardrails", "Guardrail configuration", param("environment", false)))),
+                        Map.entry("/external-services", Map.of("get", op("Guardrails", "Reusable external services"))),
+                        Map.entry("/policy-tests", Map.of("get", op("Guardrails", "Policy test run", param("guardrail", false)))),
+                        Map.entry("/policies/{guardrail}", Map.of("get", op("Guardrails", "Rego source of a guardrail", pathParam("guardrail")))),
+                        Map.entry("/workflows", Map.of("get", op("Workflows", "Workflow registry"))),
+                        Map.entry("/workflows/{name}/contract", Map.of("get", op("Workflows", "Workflow contract", pathParam("name")))),
+                        Map.entry("/workflows/{name}/schema", Map.of("get", op("Workflows", "Workflow input schema", pathParam("name")))),
+                        Map.entry("/workflows/{name}/versions", Map.of("get", op("Workflows", "Workflow versions", pathParam("name")))),
+                        Map.entry("/workflows/{name}/guardrails", Map.of("get", op("Workflows", "Guardrails attached to a workflow", pathParam("name")))),
+                        Map.entry("/sandbox", Map.of("get", op("Workflows", "Sandbox environments"))),
+                        Map.entry("/sandbox/runs", Map.of("get", op("Workflows", "Sandbox test runs", param("workflow", false)))),
+                        Map.entry("/oncall", Map.of("get", op("Support", "On-call rotation"))),
+                        Map.entry("/support/tiers", Map.of("get", op("Support", "Severity levels and response times")))));
     }
 
     // ---- helpers --------------------------------------------------------------------------------
+
+    private Map<String, Object> request(int i) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        String type = REQ_TYPES.get(i % REQ_TYPES.size());
+        String t = TEAMS.get(i % TEAMS.size());
+        r.put("id", "REQ-" + (2400 + i));
+        r.put("resource", t + "-" + type.split("-")[type.split("-").length - 1] + "-" + (i + 1));
+        r.put("type", type);
+        r.put("team", t);
+        r.put("workflow", resourceTypes().get(i % REQ_TYPES.size()).get("workflow"));
+        r.put("suite", resourceTypes().get(i % REQ_TYPES.size()).get("suite"));
+        r.put("status", REQ_STATUS.get(((i % 5) * 2 + i / 5) % REQ_STATUS.size()));
+        r.put("environment", i % 3 == 0 ? "prod" : i % 3 == 1 ? "staging" : "dev");
+        r.put("submittedAt", Instant.parse("2026-12-07T12:00:00Z").minus(i * 3L, ChronoUnit.HOURS).toString());
+        return r;
+    }
+
+    private static Map<String, Object> type(String type, String workflow, String description, String suite, int minutes) {
+        return Map.of("type", type, "workflow", workflow, "description", description, "suite", suite, "typicalMinutes", minutes);
+    }
+
+    private static Map<String, Object> step(Instant at, String step, String status, String detail) {
+        return Map.of("at", at.toString(), "step", step, "status", status, "detail", detail);
+    }
+
+    private static Map<String, Object> err(String code, String meaning, String fix) {
+        return Map.of("code", code, "meaning", meaning, "fix", fix);
+    }
+
+    private static Map<String, Object> bundle(String name, String version, int guardrails, boolean signed, String at, String status) {
+        return Map.of("bundle", name, "version", version, "guardrails", guardrails, "signed", signed, "publishedAt", at, "status", status);
+    }
+
+    private static Map<String, Object> svc(String name, String purpose, String status, int latencyMs, int cacheSeconds, int usedBy) {
+        return Map.of("name", name, "purpose", purpose, "status", status, "latencyMs", latencyMs,
+                "cacheSeconds", cacheSeconds, "usedByGuardrails", usedBy, "call", "external." + name.replace('-', '_') + "(input)");
+    }
+
+    private static Map<String, Object> wf(String name, String version, String owner, String status, int consumers, String suite) {
+        return Map.of("name", name, "version", version, "owner", owner, "status", status, "consumers", consumers, "suite", suite);
+    }
+
+    private static Map<String, Object> field(String name, String type, boolean required, String description) {
+        return Map.of("field", name, "type", type, "required", required, "description", description);
+    }
+
+    private static Map<String, Object> ver(String version, String date, String status, String notes) {
+        return Map.of("version", version, "releasedAt", date, "status", status, "notes", notes);
+    }
+
+    private static Map<String, Object> att(String guardrail, String suite, String enforcement, String stage) {
+        return Map.of("guardrail", guardrail, "suite", suite, "enforcement", enforcement, "stage", stage);
+    }
+
+    private static Map<String, Object> oc(String team, String owns, String primary, String secondary, String channel, String until) {
+        return Map.of("team", team, "owns", owns, "primary", primary, "secondary", secondary, "channel", channel, "handoverAt", until);
+    }
 
     private static Map<String, Object> suite(String id, String name, String scope, int... guardrails) {
         List<Map<String, Object>> g = new ArrayList<>();
@@ -206,6 +564,10 @@ public class DemoApiController {
     @SafeVarargs
     private static Map<String, Object> op(String tag, String summary, Map<String, Object>... params) {
         return Map.of("tags", List.of(tag), "summary", summary, "parameters", List.of(params));
+    }
+
+    private static Map<String, Object> pathParam(String name) {
+        return Map.of("name", name, "in", "path", "required", true);
     }
 
     private static Map<String, Object> param(String name, boolean required) {

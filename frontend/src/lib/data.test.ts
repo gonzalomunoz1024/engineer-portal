@@ -40,6 +40,10 @@ describe('data helpers', () => {
     expect(toneOf('degraded')).toBe('warning')
     expect(toneOf('inactive')).toBe('muted')
     expect(toneOf(42)).toBe('muted')
+    expect(toneOf('succeeded')).toBe('ok')
+    expect(toneOf('blocked')).toBe('error')
+    expect(toneOf('provisioning')).toBe('warning')
+    expect(toneOf('retired')).toBe('muted')
   })
 
   it('suggests a status grid first for named statuses', () => {
@@ -55,3 +59,4 @@ describe('data helpers', () => {
     expect(humanize('pass_rate')).toBe('Pass rate')
   })
 })
+
