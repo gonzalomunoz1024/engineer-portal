@@ -85,7 +85,7 @@
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "Every resource is created by a **workflow** that a provider team owns. You send a request, guardrails check it, and the workflow builds it. You never touch the cloud console.\n\n1. Pick a resource type below.\n2. Send the request from the CLI or the API.\n3. Watch it on **Track your requests**. Most finish in a few minutes."
+                "markdown": "Every resource is created by a **workflow** that a provider team owns. You send a request, guardrails check it, and the workflow builds it. You never touch the cloud console.\n\n1. Pick a resource type below.\n2. Fill in the request form in the platform console.\n3. Watch it on **Track your requests**. Most finish in a few minutes."
               },
               {
                 "type": "table",
@@ -118,7 +118,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "```bash\nplatform request create postgres-database \\\n  --name orders-db --team payments \\\n  --environment dev --region eu-west-1\n```\n\nThe same request over the API is a `POST /requests` with the same fields. The fields for each type are in the workflow's contract."
+                "markdown": "In the console, open **Requests → New request**:\n\n![The New request form in the platform console](/docs/ui/request-resource.png)\n\n1. Pick the **resource type**, then fill in name, team, environment, region and size.\n2. Press **Submit request**. The console shows which suite will check it and how long it usually takes."
               },
               {
                 "type": "callout",
@@ -248,7 +248,7 @@
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "Change a resource by sending the same request again with new values. The platform works out the difference, checks it against guardrails, and applies only what changed.\n\n```bash\n# change\nplatform request update orders-db --size medium\n\n# delete (prod needs a second approver)\nplatform request delete orders-db\n\n# retry a failed or blocked request after fixing it\nplatform request retry REQ-2410\n```"
+                "markdown": "Every change goes through the resource's page in the console. The platform works out the difference, checks it against guardrails, and applies only what changed.\n\n![A resource page with Edit, Re-apply, Retry and Delete](/docs/ui/resource-actions.png)\n\n1. **Edit** to change a value, such as the size.\n2. **Retry** a failed or blocked request after fixing the cause.\n3. **Delete** removes the resource. In prod, a second approver confirms it."
               },
               {
                 "type": "callout",
@@ -380,7 +380,7 @@
               },
               {
                 "type": "callout",
-                "markdown": "The quickest fix for drift is usually `platform request update <name>` with no changes. It puts the resource back the way the request describes it.",
+                "markdown": "The quickest fix for drift is usually **Re-apply** on the resource's page. It puts the resource back the way the request describes it.",
                 "options": {
                   "tone": "success"
                 }
@@ -468,7 +468,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "```bash\nplatform exemption request --resource orders-db \\\n  --guardrail public-ingress-blocked --until 2027-01-31 \\\n  --reason \"Edge migration, tracked in PAY-412\"\n```\n\nRisk reviews exemptions within two working days."
+                "markdown": "To ask for an exemption, open **Exemptions → Request an exemption**:\n\n![The Request an exemption form](/docs/ui/request-exemption.png)\n\nRisk reviews exemptions within two working days."
               }
             ],
             "variables": [
@@ -650,7 +650,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "Build and sign a bundle from the policy repo:\n\n```bash\nopa fmt -w policies/\nopa test policies/ -v\nopa build -b policies/ --signing-key $BUNDLE_KEY -o guardrails-core.tar.gz\nplatform bundle publish guardrails-core.tar.gz --channel canary\n```"
+                "markdown": "Build, sign and publish from the bundle's page in the console:\n\n![A bundle page with Build and sign and Publish to canary](/docs/ui/publish-bundle.png)\n\n1. **Build and sign** formats the Rego, runs every test and signs the bundle.\n2. **Publish to canary** sends it to OPA for a day before it goes to stable."
               },
               {
                 "type": "table",
@@ -744,7 +744,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "```yaml\n# suites/pci.yaml\nid: pci\nname: PCI\nscope: Card data environments\nextends: baseline\nguardrails:\n  - iam-least-privilege\n  - backup-retention\n```"
+                "markdown": "Open **Suites**, pick a suite (or create one), and tick the guardrails it includes:\n\n![The suite editor with guardrails and Block or Warn](/docs/ui/edit-suite.png)\n\n1. Choose the suite it **extends**, usually Baseline.\n2. Tick guardrails and set each to **Block** or **Warn**.\n3. **Save suite**."
               },
               {
                 "type": "callout",
@@ -950,7 +950,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "Before you publish:\n\n1. `opa test policies/ -v --coverage` passes with at least 80% coverage.\n2. Replay last week's real requests: `platform guardrail replay {{vars.guardrail}} --days 7`.\n3. Publish to the **canary** channel and watch denials for a day.\n4. Promote to **stable**."
+                "markdown": "Before you publish, open the guardrail's **Tests** tab:\n\n![The Tests tab with unit tests and a replay of real requests](/docs/ui/test-policies.png)\n\n1. **Run tests**. They must pass with at least 80% coverage.\n2. **Replay last 7 days** to see which real requests the change would now deny.\n3. **Publish to canary** and watch denials for a day.\n4. **Promote to stable**."
               }
             ],
             "variables": [
@@ -1025,7 +1025,7 @@
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "A **workflow** turns a request into a real resource. You publish it to the registry with a contract (its inputs and outputs). The platform handles requests, guardrails, retries and status for you.\n\n1. Scaffold it: `platform workflow init provision-widget`.\n2. Describe its inputs in `contract.yaml`.\n3. Test it in the sandbox.\n4. Publish it: `platform workflow publish --version 1.0.0`."
+                "markdown": "A **workflow** turns a request into a real resource. You register it in the console with a contract (its inputs and outputs). The platform handles requests, guardrails, retries and status for you.\n\n![The Register a workflow wizard on the Contract step](/docs/ui/register-workflow.png)\n\n1. Open **Workflows → Register a workflow** and fill in the details.\n2. Describe its inputs on the **Contract** step.\n3. Pick its guardrails, then test it in the sandbox.\n4. **Publish** it as version 1.0.0."
               },
               {
                 "type": "table",
@@ -1172,7 +1172,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "```bash\nplatform workflow deprecate {{vars.workflow}} --version 2.8.0 --sunset 2027-03-01\n```"
+                "markdown": "To deprecate a version, open the workflow's **Versions** and choose **Deprecate**:\n\n![The Deprecate dialog with a sunset date](/docs/ui/deprecate-version.png)"
               }
             ],
             "variables": [
@@ -1196,7 +1196,7 @@
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "```bash\n# run locally against a fake cloud\nplatform workflow run --local --input examples/small.json\n\n# run in the shared sandbox with real guardrails\nplatform workflow run --sandbox sandbox-eu --input examples/small.json\n```\n\nSandboxes reset every night, so nothing you create there lasts."
+                "markdown": "Run your workflow from **Sandbox** in the console. Choose a sandbox for real guardrails, or **Run locally** against a fake cloud only.\n\n![The Run in the sandbox screen](/docs/ui/sandbox-run.png)\n\nSandboxes reset every night, so nothing you create there lasts."
               },
               {
                 "type": "status",
@@ -1309,7 +1309,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "```yaml\n# contract.yaml\nguardrails:\n  suites: [baseline, data-protection]\n  overrides:\n    tagging-standard: warn\n```"
+                "markdown": "Turn suites on and off on the workflow's **Guardrails** page, and relax single guardrails to **Warn** in dev:\n\n![The workflow Guardrails page with suite toggles](/docs/ui/attach-guardrails.png)"
               },
               {
                 "type": "callout",
