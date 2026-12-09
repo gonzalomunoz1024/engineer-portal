@@ -629,11 +629,104 @@
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Write Rego and build OPA bundles",
-            "summary": "Write a guardrail in Rego, then ship it to OPA in a signed bundle.",
+            "summary": "Write a guardrail in four steps, then ship it to OPA in a signed bundle.",
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "Each guardrail is a Rego package with an `allow` rule and readable `deny` messages. The source below is live from the bundle that OPA is running now."
+                "markdown": "A **guardrail** is a Rego policy that runs on every request before anything is created. You write one in four steps in the console's guardrail editor: open **Guardrails → New guardrail** (or **Edit** on an existing one). The live values below are for the guardrail you pick above."
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Describe the document\n\nStart with the **input schema**: the document your policy receives for each request. Pick the resource types it applies to, then list the fields the policy will read. Paste a sample request to fill this in for you.\n\n![The Document step: resource types and input fields](/docs/ui/guardrail-document.png)"
+              },
+              {
+                "type": "table",
+                "title": "Input document",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "field",
+                      "label": "Path"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "required",
+                      "label": "Required"
+                    },
+                    {
+                      "field": "description",
+                      "label": "Meaning"
+                    }
+                  ]
+                },
+                "transform": "inputSchema"
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Add configuration\n\nAdd the **values the policy reads**, such as limits and allowed lists, with a value per environment. Thresholds can then change without new Rego: edit the value and the next request uses it.\n\n![The Configuration step: keys with prod and dev values](/docs/ui/guardrail-configuration.png)"
+              },
+              {
+                "type": "table",
+                "title": "Configuration",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "key",
+                      "label": "Key"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "prod",
+                      "label": "prod"
+                    },
+                    {
+                      "field": "dev",
+                      "label": "dev"
+                    }
+                  ]
+                },
+                "transform": "configuration"
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Wire external API calls\n\nSome decisions need data that is not in the request, such as a key's rotation or a resource's owner. Pick a **reusable external service**, say what to look up, and name where the answer appears. The data is **fetched before the policy runs**, so the policy never calls out itself.\n\n![The External calls step: service, lookup and cache](/docs/ui/guardrail-external-calls.png)"
+              },
+              {
+                "type": "status",
+                "title": "External calls",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "transform": "externalCalls",
+                "options": {
+                  "bind": {
+                    "name": "service",
+                    "status": "status",
+                    "detail": "as"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Write the policy\n\nWrite the Rego in the editor, reading `input`, `data.config` and `data.external`. Return **allow**, and **deny messages a person can act on**: each one says what is wrong and what to change. Try it against a sample request before you save.\n\n![The Policy step: Rego editor and a sample request returning a deny message](/docs/ui/guardrail-policy.png)"
               },
               {
                 "type": "code",
@@ -650,7 +743,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "Build, sign and publish from the bundle's page in the console:\n\n![A bundle page with Build and sign and Publish to canary](/docs/ui/publish-bundle.png)\n\n1. **Build and sign** formats the Rego, runs every test and signs the bundle.\n2. **Publish to canary** sends it to OPA for a day before it goes to stable."
+                "markdown": "## Then build the bundle\n\nWhen the tests pass, the guardrail ships to OPA in a signed bundle from the bundle's page:\n\n![A bundle page with Build and sign and Publish to canary](/docs/ui/publish-bundle.png)\n\n1. **Build and sign** runs every test and signs the bundle.\n2. **Publish to canary** sends it to OPA for a day before it goes to stable."
               },
               {
                 "type": "table",
@@ -1021,11 +1114,96 @@
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Your first workflow",
-            "summary": "Publish a workflow so app teams can request your resource through the platform.",
+            "summary": "Three steps from nothing to a resource app teams can request.",
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "A **workflow** turns a request into a real resource. You register it in the console with a contract (its inputs and outputs). The platform handles requests, guardrails, retries and status for you.\n\n![The Register a workflow wizard on the Contract step](/docs/ui/register-workflow.png)\n\n1. Open **Workflows → Register a workflow** and fill in the details.\n2. Describe its inputs on the **Contract** step.\n3. Pick its guardrails, then test it in the sandbox.\n4. **Publish** it as version 1.0.0."
+                "markdown": "A **workflow** turns a request into a real resource. Getting your first one live takes three steps in the console. The platform then handles requests, guardrails, retries and status for you."
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Create the resource type\n\nThe **resource type** is what app teams will see and request. Open **Resource types → New resource type**, name it, and list the fields a team fills in.\n\n![The New resource type form with its fields](/docs/ui/create-resource-type.png)"
+              },
+              {
+                "type": "table",
+                "title": "Resource types today",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "type",
+                      "label": "Resource type"
+                    },
+                    {
+                      "field": "description",
+                      "label": "What teams get"
+                    },
+                    {
+                      "field": "workflow",
+                      "label": "Built by"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Checked against"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Connect credentials\n\nYour workflow needs a way into the cloud or service it provisions in. Open **Credentials → Connect credentials**, pick the provider and the role or token to use, and choose the environments. Press **Test connection** before you save. Secrets stay in the vault, and workflows only get a reference.\n\n![The Connect credentials form with a passing connection test](/docs/ui/connect-credentials.png)"
+              },
+              {
+                "type": "table",
+                "title": "Connected credentials",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/credentials"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Name"
+                    },
+                    {
+                      "field": "provider",
+                      "label": "Provider"
+                    },
+                    {
+                      "field": "owner",
+                      "label": "Owner"
+                    },
+                    {
+                      "field": "environments",
+                      "label": "Environments"
+                    },
+                    {
+                      "field": "usedBy",
+                      "label": "Used by"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Credentials marked **expiring** stop working soon. Renew them before your workflow's requests start failing.",
+                "options": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Build a workflow that uses the resource type\n\nOpen **Workflows → New workflow**. Pick the resource type from step 1 and the credentials from step 2, then add the steps that create the resource. When it works, **Test in sandbox**, then publish it.\n\n![The New workflow screen with resource type, credentials and steps](/docs/ui/build-workflow.png)"
               },
               {
                 "type": "table",

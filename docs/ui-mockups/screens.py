@@ -16,7 +16,7 @@ body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,s
 .dot{width:11px;height:11px;border-radius:50%;background:#ff5f57}.dot:nth-child(2){background:#febc2e}.dot:nth-child(3){background:#28c840}
 .url{margin-left:18px;flex:1;max-width:520px;height:24px;border-radius:7px;background:#fff;border:1px solid #e3e5e9;font-size:12px;color:#6e6e73;display:flex;align-items:center;padding:0 10px}
 .app{display:flex;min-height:520px}
-.nav{width:200px;background:#fafafb;border-right:1px solid #eef0f3;padding:16px 10px}
+.nav{width:200px;flex:none;background:#fafafb;border-right:1px solid #eef0f3;padding:16px 10px}
 .brand{display:flex;align-items:center;gap:8px;font-weight:600;padding:2px 8px 16px}
 .logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#0a84ff,#5e5ce6)}
 .ni{padding:7px 10px;border-radius:8px;color:#424245;margin-bottom:2px}.ni.on{background:#e8f1ff;color:#0a66d8;font-weight:500}
@@ -54,7 +54,7 @@ table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}th{text
 .stepper{display:flex;gap:8px;margin-top:18px}.stepper span{flex:1;font-size:12px;padding:8px 10px;border-radius:9px;background:#f4f5f7;color:#6e6e73}.stepper .done{background:#eaf8ee;color:#248a3d}.stepper .on{background:#e8f1ff;color:#0a66d8;font-weight:600}
 """
 
-NAV = ["Requests", "Resources", "Exemptions", "Guardrails", "Suites", "Bundles", "Workflows", "Sandbox"]
+NAV = ["Requests", "Resources", "Exemptions", "Guardrails", "Suites", "Bundles", "Workflows", "Resource types", "Credentials", "Sandbox"]
 
 def page(name, url, nav, body, modal=""):
     navhtml = "".join(f'<div class="ni{" on" if n == nav else ""}">{n}</div>' for n in NAV)
@@ -130,16 +130,6 @@ page("test-policies", "console.platform/guardrails/encryption-at-rest/tests", "G
 <div class="btns">{btn("Run tests", "", 1)}{btn("Replay last 7 days")}{btn("Publish to canary", "p", 3)}{btn("Promote to stable")}</div>
 <div class="note">Watch canary denials for a day, then promote to stable.</div>""")
 
-# 7 register workflow
-page("register-workflow", "console.platform/workflows/new", "Workflows", f"""
-<div class="crumb">Workflows</div><h1>Register a workflow</h1>
-<div class="stepper"><span class="done">1 · Details</span><span class="on">2 · Contract</span><span>3 · Guardrails</span><span>4 · Test in sandbox</span><span>5 · Publish</span></div>
-<div class="row"><div class="col">{f("Name", "provision-widget")}</div><div class="col">{f("Owner team", "platform-widgets", "chev")}</div></div>
-<div class="card hl" style="position:relative"><span class="step">1</span><div class="lbl">Inputs</div><table style="margin-top:2px"><tr><th>Field</th><th>Type</th><th>Required</th></tr>
-<tr><td>name</td><td>string</td><td><span class="tog"></span></td></tr><tr><td>environment</td><td>enum: dev, staging, prod</td><td><span class="tog"></span></td></tr><tr><td>size</td><td>enum: small, medium, large</td><td><span class="tog off"></span></td></tr></table>
-<div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add field</div></div>
-<div class="btns">{btn("Back")}{btn("Continue", "p", 2)}</div>""")
-
 # 8 deprecate
 modal = f"""<div class="modalbg"></div><div class="modal"><h1 style="font-size:18px">Deprecate 2.8.0</h1><div class="sub">Consumers are reminded every week until the sunset date.</div>
 {f("Sunset date", "Mar 1, 2027", "chev", 1)}{f("Move consumers to", "3.2.0 (current)", "chev")}
@@ -167,5 +157,88 @@ page("attach-guardrails", "console.platform/workflows/provision-database/guardra
 <div class="card hl" style="position:relative"><span class="step">1</span><table style="margin-top:0"><tr><th>Suite</th><th>Overrides</th></tr>{trs}</table></div>
 <div class="row"><div class="col">{f("Override a guardrail", "tagging-standard", "chev", 2)}</div><div class="col">{f("Enforcement in dev", '<span class="seg"><span>Block</span><span class="on">Warn</span></span>')}</div></div>
 <div class="btns">{btn("Save", "p", 3)}<span style="color:#86868b;font-size:13px">In prod, Guardrail authors own enforcement.</span></div>""")
+
+
+# ---- guardrail authoring: four steps ---------------------------------------------------------
+GSTEPS = ["Document", "Configuration", "External calls", "Policy", "Test and publish"]
+def gstepper(on):
+    return '<div class="stepper">' + "".join(
+        f'<span class="{"done" if i < on else "on" if i == on else ""}">{i + 1} · {n}</span>' for i, n in enumerate(GSTEPS)) + "</div>"
+GHEAD = '<div class="crumb">Guardrails / encryption-at-rest</div><h1>Edit guardrail</h1>'
+
+rows = [("resource.id", "string", True), ("resource.type", "string", True), ("resource.encryption.enabled", "boolean", True),
+        ("resource.encryption.kms_key", "string", False), ("request.environment", "enum", True), ("request.team", "string", True)]
+trs = "".join(f'<tr><td style="font-family:ui-monospace,Menlo,monospace">{n}</td><td>{t}</td><td><span class="tog{"" if r else " off"}"></span></td></tr>' for n, t, r in rows)
+page("guardrail-document", "console.platform/guardrails/encryption-at-rest/document", "Guardrails", f"""{GHEAD}{gstepper(0)}
+<div class="row"><div class="col">{f("Applies to resource types", "postgres-database, s3-bucket, redis-cache", "chev", 1)}</div><div class="col">{f("Start from", "Paste a sample request", "chev")}</div></div>
+<div class="card hl" style="position:relative"><span class="step">2</span><div class="lbl">Input document: what the policy receives</div><table style="margin-top:2px"><tr><th>Path</th><th>Type</th><th>Required</th></tr>{trs}</table>
+<div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add field</div></div>
+<div class="btns">{btn("Continue", "p", 3)}</div>""")
+
+crows = [("minimumKeyRotationDays", "number", "90", "365"), ("allowedKeyProviders", "list", "aws-kms, vault", "aws-kms, vault, local"), ("requireCustomerManagedKey", "boolean", "true", "false")]
+trs = "".join(f'<tr><td style="font-family:ui-monospace,Menlo,monospace">{k}</td><td>{t}</td><td><div class="in" style="height:30px">{p}</div></td><td><div class="in" style="height:30px">{d}</div></td></tr>' for k, t, p, d in crows)
+page("guardrail-configuration", "console.platform/guardrails/encryption-at-rest/configuration", "Guardrails", f"""{GHEAD}{gstepper(1)}
+<div class="sub" style="margin-top:14px">Values the policy reads at runtime. Change them here and the next request uses them, with no new Rego.</div>
+<div class="card hl" style="position:relative"><span class="step">1</span><table style="margin-top:0"><tr><th>Key</th><th>Type</th><th>prod</th><th>dev</th></tr>{trs}</table>
+<div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add value</div></div>
+<div class="btns">{btn("Back")}{btn("Save and continue", "p", 2)}</div>""")
+
+page("guardrail-external-calls", "console.platform/guardrails/encryption-at-rest/external-calls", "Guardrails", f"""{GHEAD}{gstepper(2)}
+<div class="sub" style="margin-top:14px">Data fetched before the policy runs, so the policy itself never calls out.</div>
+<div class="row"><div class="col">{f("Service", "kms-inventory", "chev", 1)}</div><div class="col">{f("Make it available as", '<span style="font-family:ui-monospace,Menlo,monospace">data.external.kms_key</span>', "", 2)}</div></div>
+<div class="row"><div class="col">{f("Look up by", '<span style="font-family:ui-monospace,Menlo,monospace">input.resource.encryption.kms_key</span>', "chev")}</div><div class="col">{f("Cache for", "10 minutes", "chev")}</div></div>
+<div class="card"><div class="lbl">Test call</div><div class="kv"><div>key</div><div>alias/orders</div><div>rotationDays</div><div>90</div><div>provider</div><div>aws-kms</div></div></div>
+<div class="note warn">If the service does not answer, the request is denied. Keep calls few and rely on the cache.</div>
+<div class="btns">{btn("Back")}{btn("Save and continue", "p", 3)}</div>""")
+
+rego = """package guardrails.encryption_at_rest
+
+default allow := false
+
+allow if {
+    input.resource.encryption.enabled
+    data.external.kms_key.provider in data.config.allowedKeyProviders
+    data.external.kms_key.rotationDays <= data.config.minimumKeyRotationDays
+}
+
+deny[msg] if {
+    not input.resource.encryption.enabled
+    msg := sprintf("%s is not encrypted. Turn it on in the request.",
+        [input.resource.id])
+}"""
+code = html.escape(rego).replace("\n", "<br>").replace(" ", "&nbsp;")
+page("guardrail-policy", "console.platform/guardrails/encryption-at-rest/policy", "Guardrails", f"""{GHEAD}{gstepper(3)}
+<div class="row" style="margin-top:16px"><div class="col" style="min-width:0"><div class="card hl" style="position:relative;margin-top:0;background:#fbfbfd;font:11px/1.6 ui-monospace,Menlo,monospace;color:#1d1d1f;white-space:nowrap"><span class="step">1</span>{code}</div></div>
+<div style="flex:none;width:250px"><div class="card hl" style="position:relative;margin-top:0"><span class="step">2</span><div class="lbl">Try it with a sample request</div><div class="in" style="margin-top:6px">orders-db · encryption off</div>
+<div style="margin-top:12px"><span class="pill r">deny</span></div><div style="font-size:13px;margin-top:8px">orders-db is not encrypted. Turn it on in the request.</div></div>
+<div class="note">Every deny message should tell a person what to change.</div></div></div>
+<div class="btns">{btn("Back")}{btn("Save and run tests", "p", 3)}</div>""")
+
+# ---- first workflow: three steps ---------------------------------------------------------------
+page("create-resource-type", "console.platform/resource-types/new", "Resource types", f"""
+<div class="crumb">Resource types</div><h1>New resource type</h1><div class="sub">What app teams will be able to request.</div>
+<div class="row"><div class="col">{f("Name", "widget-store", "", 1)}</div><div class="col">{f("Display name", "Widget store")}</div></div>
+{f("Description", "Managed widget storage with backups, private by default", "ta")}
+<div class="card hl" style="position:relative"><span class="step">2</span><div class="lbl">Fields a team fills in</div><table style="margin-top:2px"><tr><th>Field</th><th>Type</th><th>Required</th></tr>
+<tr><td>name</td><td>string</td><td><span class="tog"></span></td></tr><tr><td>environment</td><td>enum: dev, staging, prod</td><td><span class="tog"></span></td></tr><tr><td>size</td><td>enum: small, medium, large</td><td><span class="tog off"></span></td></tr></table>
+<div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add field</div></div>
+<div class="btns">{btn("Create resource type", "p", 3)}</div>""")
+
+page("connect-credentials", "console.platform/credentials/new", "Credentials", f"""
+<div class="crumb">Credentials</div><h1>Connect credentials</h1><div class="sub">How your workflow reaches the cloud or service it provisions in. Secrets stay in the vault; workflows only get a reference.</div>
+<div class="row"><div class="col">{f("Provider", "AWS", "chev", 1)}</div><div class="col">{f("Name", "widgets-prod")}</div></div>
+<div class="row"><div class="col">{f("Role to assume", '<span style="font-family:ui-monospace,Menlo,monospace">arn:aws:iam::4821:role/platform-widgets</span>', "", 2)}</div><div class="col">{f("Environments", '<span class="seg"><span>dev</span><span>staging</span><span class="on">prod</span></span>')}</div></div>
+<div class="card"><div class="lbl">Connection test</div><span class="pill">connected</span> <span style="font-size:13px;color:#6e6e73">&nbsp;Assumed the role and listed buckets in eu-west-1</span></div>
+<div class="btns">{btn("Test connection", "", 3)}{btn("Save", "p", 4)}</div>""")
+
+steps_rows = [("1", "Validate input", "built in"), ("2", "Create storage", "aws · widgets-prod"), ("3", "Turn on backups", "aws · widgets-prod"), ("4", "Return connection details", "built in")]
+trs = "".join(f'<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in steps_rows)
+page("build-workflow", "console.platform/workflows/new", "Workflows", f"""
+<div class="crumb">Workflows</div><h1>New workflow</h1>
+<div class="row"><div class="col">{f("Resource type", "widget-store", "chev", 1)}</div><div class="col">{f("Credentials", "widgets-prod (AWS)", "chev", 2)}</div></div>
+<div class="row"><div class="col">{f("Name", "provision-widget-store")}</div><div class="col">{f("Owner team", "platform-widgets", "chev")}</div></div>
+<div class="card hl" style="position:relative"><span class="step">3</span><div class="lbl">Steps</div><table style="margin-top:2px"><tr><th>#</th><th>Step</th><th>Uses</th></tr>{trs}</table>
+<div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add step</div></div>
+<div class="btns">{btn("Save draft")}{btn("Test in sandbox", "p", 4)}</div>""")
 
 print(sorted(p.stem for p in OUT.glob("*.html")))

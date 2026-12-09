@@ -452,6 +452,38 @@ public class DemoApiController {
                 Map.of("severity", "SEV4", "meaning", "Feature request or docs gap", "response", "Weekly triage", "channel", "Backlog"));
     }
 
+    @GetMapping("/guardrails/{guardrail}")
+    public Map<String, Object> guardrail(@PathVariable String guardrail) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("guardrail", guardrail);
+        out.put("appliesTo", List.of("postgres-database", "s3-bucket", "redis-cache"));
+        out.put("inputSchema", List.of(
+                field("resource.id", "string", true, "Name of the resource being requested"),
+                field("resource.type", "string", true, "Resource type, such as postgres-database"),
+                field("resource.encryption.enabled", "boolean", true, "Whether encryption at rest is on"),
+                field("resource.encryption.kms_key", "string", false, "Key alias; empty means the team default key"),
+                field("request.environment", "enum", true, "dev, staging or prod"),
+                field("request.team", "string", true, "Team that sent the request")));
+        out.put("configuration", List.of(
+                Map.of("key", "minimumKeyRotationDays", "type", "number", "prod", "90", "dev", "365"),
+                Map.of("key", "allowedKeyProviders", "type", "list", "prod", "aws-kms, vault", "dev", "aws-kms, vault, local"),
+                Map.of("key", "requireCustomerManagedKey", "type", "boolean", "prod", "true", "dev", "false")));
+        out.put("externalCalls", List.of(
+                Map.of("service", "kms-inventory", "as", "data.external.kms_key", "lookupBy", "input.resource.encryption.kms_key", "cacheSeconds", 600, "status", "degraded"),
+                Map.of("service", "cmdb", "as", "data.external.owner", "lookupBy", "input.resource.id", "cacheSeconds", 300, "status", "healthy")));
+        return out;
+    }
+
+    @GetMapping("/credentials")
+    public List<Map<String, Object>> credentials() {
+        return List.of(
+                Map.of("name", "data-prod", "provider", "AWS", "owner", "platform-data", "environments", "prod", "status", "connected", "usedBy", "provision-database, provision-cache"),
+                Map.of("name", "data-nonprod", "provider", "AWS", "owner", "platform-data", "environments", "dev, staging", "status", "connected", "usedBy", "provision-database, provision-cache"),
+                Map.of("name", "storage-all", "provider", "AWS", "owner", "platform-storage", "environments", "dev, staging, prod", "status", "connected", "usedBy", "provision-bucket"),
+                Map.of("name", "k8s-clusters", "provider", "Kubernetes", "owner", "platform-k8s", "environments", "dev, staging, prod", "status", "expiring", "usedBy", "provision-namespace"),
+                Map.of("name", "confluent-cloud", "provider", "Confluent", "owner", "platform-streaming", "environments", "dev, staging, prod", "status", "connected", "usedBy", "provision-topic"));
+    }
+
     @GetMapping("/openapi.json")
     public Map<String, Object> openapi() {
         return Map.of(
@@ -476,6 +508,8 @@ public class DemoApiController {
                         Map.entry("/external-services", Map.of("get", op("Guardrails", "Reusable external services"))),
                         Map.entry("/policy-tests", Map.of("get", op("Guardrails", "Policy test run", param("guardrail", false)))),
                         Map.entry("/policies/{guardrail}", Map.of("get", op("Guardrails", "Rego source of a guardrail", pathParam("guardrail")))),
+                        Map.entry("/guardrails/{guardrail}", Map.of("get", op("Guardrails", "A guardrail's input document, configuration and external calls", pathParam("guardrail")))),
+                        Map.entry("/credentials", Map.of("get", op("Workflows", "Connected credentials"))),
                         Map.entry("/workflows", Map.of("get", op("Workflows", "Workflow registry"))),
                         Map.entry("/workflows/{name}/contract", Map.of("get", op("Workflows", "Workflow contract", pathParam("name")))),
                         Map.entry("/workflows/{name}/schema", Map.of("get", op("Workflows", "Workflow input schema", pathParam("name")))),
