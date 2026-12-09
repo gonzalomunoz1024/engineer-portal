@@ -241,4 +241,15 @@ page("build-workflow", "console.platform/workflows/new", "Workflows", f"""
 <div style="color:#0a66d8;margin-top:8px;font-size:13px">+ Add step</div></div>
 <div class="btns">{btn("Save draft")}{btn("Test in sandbox", "p", 4)}</div>""")
 
+rows = [("guardrails-core", "1.8.2", "8 guardrails", True, "block"), ("guardrails-data", "0.4.3", "3 guardrails", True, "block"),
+        ("guardrails-pci", "0.6.0", "5 guardrails", False, ""), ("guardrails-experimental", "0.1.0-rc.2", "canary", False, "")]
+trs = "".join(f'<tr><td><span class="chk{" on" if on else ""}"></span><b>{n}</b></td><td>{v}</td><td>{c}</td><td>{seg(e) if on else ""}</td></tr>' for n, v, c, on, e in rows)
+page("add-guardrails", "console.platform/workflows/provision-widget-store/guardrails", "Workflows", f"""
+<div class="crumb">Workflows / provision-widget-store</div><h1>Add guardrails</h1><div class="sub">Pick the policy bundles your workflow's requests are checked against, before and after provisioning.</div>
+<div class="tabs"><span>Steps</span><span class="on">Guardrails</span><span>Versions</span><span>On-call</span></div>
+<div class="card hl" style="position:relative"><span class="step">1</span><table style="margin-top:0"><tr><th>Bundle</th><th>Version</th><th>Contains</th><th>Enforcement</th></tr>{trs}</table></div>
+<div class="row"><div class="col">{f("Run", '<span class="seg"><span class="on">Before provisioning</span><span>After</span><span>Both</span></span>', "", 2)}</div><div class="col">{f("Follow new versions", "Minor and patch automatically", "chev")}</div></div>
+<div class="note">Every request for widget-store is now checked by 11 guardrails. Try one in the sandbox to see them run.</div>
+<div class="btns">{btn("Save guardrails", "p", 3)}</div>""")
+
 print(sorted(p.stem for p in OUT.glob("*.html")))

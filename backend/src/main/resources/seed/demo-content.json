@@ -1114,11 +1114,11 @@
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Your first workflow",
-            "summary": "Three steps from nothing to a resource app teams can request.",
+            "summary": "Four steps from nothing to a guarded resource app teams can request.",
             "blocks": [
               {
                 "type": "prose",
-                "markdown": "A **workflow** turns a request into a real resource. Getting your first one live takes three steps in the console. The platform then handles requests, guardrails, retries and status for you."
+                "markdown": "A **workflow** turns a request into a real resource. Getting your first one live takes four steps in the console. The platform then handles requests, guardrails, retries and status for you."
               },
               {
                 "type": "prose",
@@ -1203,7 +1203,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "## 3. Build a workflow that uses the resource type\n\nOpen **Workflows → New workflow**. Pick the resource type from step 1 and the credentials from step 2, then add the steps that create the resource. When it works, **Test in sandbox**, then publish it.\n\n![The New workflow screen with resource type, credentials and steps](/docs/ui/build-workflow.png)"
+                "markdown": "## 3. Build a workflow that uses the resource type\n\nOpen **Workflows → New workflow**. Pick the resource type from step 1 and the credentials from step 2, then add the steps that create the resource. Save it as a draft.\n\n![The New workflow screen with resource type, credentials and steps](/docs/ui/build-workflow.png)"
               },
               {
                 "type": "table",
@@ -1247,6 +1247,51 @@
                 "markdown": "Use one of these as a template. **provision-bucket** is the smallest.",
                 "options": {
                   "tone": "success"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Add guardrails\n\nNow take the **policy bundles** that Guardrail authors built and attach them to your workflow. On the workflow's **Guardrails** tab, tick each bundle, set it to **Block** or **Warn**, and choose whether it runs before or after provisioning. Every request for your resource type is then checked by those guardrails. When it works, **Test in sandbox**, then publish it.\n\n![The workflow Guardrails tab with policy bundles ticked](/docs/ui/add-guardrails.png)"
+              },
+              {
+                "type": "table",
+                "title": "Bundles you can attach",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/bundles"
+                },
+                "transform": "$[status != 'superseded']",
+                "options": {
+                  "columns": [
+                    {
+                      "field": "bundle",
+                      "label": "Bundle"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "guardrails",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "signed",
+                      "label": "Signed"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Attach **canary** bundles only in dev. For the details of overrides and enforcement, see **Attach guardrails to your workflow**.",
+                "options": {
+                  "tone": "info"
                 }
               }
             ]
