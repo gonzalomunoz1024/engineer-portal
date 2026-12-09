@@ -17,7 +17,7 @@ import type { Connection, InvokeResult, PageFreshness, PageSummary, Space } from
 type Tab = 'health' | 'spaces' | 'connections'
 
 /** Where owners keep the portal alive: page health first, then spaces and API connections. */
-export function Hub({ onCompose }: { onCompose: () => void }) {
+export function Hub({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string) => void }) {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) || 'health'
   return (
@@ -44,7 +44,7 @@ export function Hub({ onCompose }: { onCompose: () => void }) {
       </div>
       <div className="mt-8">
         {tab === 'health' && <Health />}
-        {tab === 'spaces' && <Spaces />}
+        {tab === 'spaces' && <Spaces onNewPage={onNewPage} />}
         {tab === 'connections' && <Connections />}
       </div>
     </main>
@@ -130,10 +130,10 @@ function Health() {
                 <div className="flex shrink-0 items-center gap-3 text-footnote">
                   {r.owner && <span className="hidden text-tertiary sm:inline">{r.owner}</span>}
                   <Link
-                    to={`/studio/${r.pageId}${bad ? `?block=${bad.blockId}` : ''}`}
+                    to={`/edit/${r.pageId}${bad ? `?block=${bad.blockId}` : ''}`}
                     className={cx('rounded-full px-3 py-1 font-medium', r.issues.length ? 'bg-accent text-white' : 'text-accent hover:bg-accent-tint')}
                   >
-                    {r.issues.length ? 'Fix in Studio' : 'Open'}
+                    {r.issues.length ? 'Fix it' : 'Open'}
                   </Link>
                 </div>
               </div>
@@ -157,7 +157,7 @@ function Tile({ n, label, tone }: { n: number; label: string; tone: 'ok' | 'warn
 
 // ---- Spaces ---------------------------------------------------------------------------------
 
-function Spaces() {
+function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
   const [spaces, setSpaces] = useState<Space[] | null>(null)
   const [pages, setPages] = useState<PageSummary[]>([])
   const [editing, setEditing] = useState<Partial<Space> | null>(null)
@@ -169,10 +169,7 @@ function Spaces() {
   }, [])
   useEffect(load, [load])
 
-  const newPage = async (spaceId: string) => {
-    const p = await api.createPage({ spaceId, title: 'Untitled page' })
-    navigate(`/studio/${p.id}`)
-  }
+  const newPage = (spaceId: string) => onNewPage(spaceId)
   const removePage = async (p: PageSummary) => {
     if (!window.confirm(`Delete "${p.title}"? Readers lose it at once.`)) return
     await api.deletePage(p.id)
@@ -221,7 +218,7 @@ function Spaces() {
                       <span className="rounded-full bg-accent-tint px-2 py-0.5 text-caption2 font-medium text-accent">Unpublished edits</span>
                     ) : null}
                     <span className="w-20 text-right text-tertiary tabular-nums">{p.views} views</span>
-                    <Link to={`/studio/${p.id}`} className="font-medium text-accent hover:underline">Edit</Link>
+                    <Link to={`/edit/${p.id}`} className="font-medium text-accent hover:underline">Edit</Link>
                     <button onClick={() => removePage(p)} className="text-tertiary opacity-0 transition hover:text-critical group-hover:opacity-100" aria-label="Delete page">
                       <Icon name="trash" size={15} />
                     </button>

@@ -80,6 +80,11 @@ public class ContentController {
         return content.page(id);
     }
 
+    @GetMapping("/templates")
+    public Flux<ContentDtos.Template> templates() {
+        return content.templates();
+    }
+
     @PostMapping("/pages")
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Page> create(@RequestBody CreatePage req) {

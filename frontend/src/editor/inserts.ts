@@ -1,0 +1,45 @@
+import type { IconName } from '../components/ui/Icons'
+import type { Block, ViewType } from '../types'
+
+export interface Insert {
+  key: string
+  label: string
+  hint: string
+  icon: IconName
+  group: 'write' | 'live'
+  /** what the new block starts as; live blocks get connected in the side panel */
+  make: () => Omit<Block, 'id'>
+  /** asks for an image first */
+  image?: boolean
+}
+
+const live = (type: ViewType, label: string, hint: string, icon: IconName): Insert => ({
+  key: type,
+  label,
+  hint,
+  icon,
+  group: 'live',
+  make: () => ({ type, title: label, options: { bind: {} } }),
+})
+
+/** Everything the + menu offers, in the order people reach for them. */
+export const INSERTS: Insert[] = [
+  { key: 'text', label: 'Text', hint: 'Paragraphs, links and formatting', icon: 'doc', group: 'write', make: () => ({ type: 'prose', markdown: '' }) },
+  { key: 'heading', label: 'Heading', hint: 'Start a new section', icon: 'heading', group: 'write', make: () => ({ type: 'prose', markdown: '## ' }) },
+  { key: 'steps', label: 'Numbered steps', hint: 'A how-to, one step per line', icon: 'list-ordered', group: 'write', make: () => ({ type: 'prose', markdown: '1. ' }) },
+  { key: 'list', label: 'Bulleted list', hint: 'Points in any order', icon: 'list', group: 'write', make: () => ({ type: 'prose', markdown: '- ' }) },
+  { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
+  { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
+  { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', make: () => ({ type: 'prose', markdown: '---' }) },
+  live('table', 'Table', 'Rows from an API, always current', 'grid'),
+  live('status', 'Status grid', 'Green, amber and red at a glance', 'heart-pulse'),
+  live('stat', 'Number', 'One big live number', 'gauge'),
+  live('chart', 'Chart', 'A line or bars over time', 'pulse'),
+  live('timeline', 'Timeline', 'Dated items, today marked', 'clock'),
+  live('list', 'Live list', 'Names with a subtitle', 'list'),
+  live('keyvalue', 'Details', 'Every field of one record', 'sliders'),
+  live('code', 'Live code', 'Source or config from an API', 'command'),
+]
+
+/** Blocks a person edits in place. Everything else is a live view configured in the side panel. */
+export const isText = (b: Block) => (b.type === 'prose' || b.type === 'callout') && !b.query

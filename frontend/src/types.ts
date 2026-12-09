@@ -205,3 +205,13 @@ export interface ComposeJob {
   pageId?: string
   request: { prompt: string; spaceId: string; connectionId?: string; method?: string; path?: string }
 }
+
+export interface Template {
+  pageId: string
+  title: string
+  summary?: string
+  spaceName: string
+  spaceIcon?: string
+  capabilities: string[]
+  blocks: number
+}

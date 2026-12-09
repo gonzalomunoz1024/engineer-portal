@@ -12,6 +12,7 @@ import type {
   ReaderPage,
   SearchHit,
   Space,
+  Template,
 } from '../types'
 
 export class ApiError extends Error {
@@ -60,7 +61,8 @@ export const api = {
   read: (spaceSlug: string, pageSlug: string) =>
     get<ReaderPage>(`/v1/spaces/${enc(spaceSlug)}/pages/${enc(pageSlug)}`),
   page: (id: string) => get<Page>(`/v1/pages/${enc(id)}`),
-  createPage: (req: { spaceId: string; title: string; section?: string; summary?: string }) =>
+  templates: () => get<Template[]>('/v1/templates'),
+  createPage: (req: { spaceId: string; title?: string; section?: string; summary?: string; fromPageId?: string }) =>
     post<Page>('/v1/pages', req),
   saveDraft: (
     id: string,

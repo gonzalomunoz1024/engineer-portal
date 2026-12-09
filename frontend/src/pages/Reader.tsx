@@ -67,7 +67,7 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
           )}
           {meta.owner && <span>Owned by {meta.owner}</span>}
           {meta.updatedAt && <span>Updated {timeAgo(meta.updatedAt)}</span>}
-          <Link to={`/studio/${meta.id}`} className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
+          <Link to={`/edit/${meta.id}`} className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
             <Icon name="pencil" size={13} /> Edit
           </Link>
         </div>

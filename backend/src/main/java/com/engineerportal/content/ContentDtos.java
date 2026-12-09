@@ -1,5 +1,7 @@
 package com.engineerportal.content;
 
+import java.util.List;
+
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -22,7 +24,11 @@ public final class ContentDtos {
 
     public record ReaderPage(Space space, PageSummary page, PageContent content) {}
 
-    public record CreatePage(String spaceId, String title, String section, String summary) {}
+    public record CreatePage(String spaceId, String title, String section, String summary, String fromPageId) {}
+
+    /** A page offered as a starting point, with the capabilities it shows off. */
+    public record Template(String pageId, String title, String summary, String spaceName, String spaceIcon,
+                           List<String> capabilities, int blocks) {}
 
     public record SaveDraft(
             PageContent content, String section, Integer order, String owner, LocalDate reviewBy, String slug) {}

@@ -42,8 +42,51 @@ export type IconName =
   | 'external'
   | 'heart-pulse'
   | 'wand'
+  | 'grip'
+  | 'image'
+  | 'heading'
+  | 'list'
+  | 'list-ordered'
+  | 'quote'
+  | 'minus'
+  | 'link'
+  | 'bold'
+  | 'italic'
+  | 'layers'
+  | 'undo'
+  | 'sliders'
 
 const GLYPHS: Record<IconName, ReactNode> = {
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="6" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="18" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="18" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M4 17l4.5-4.5 3.5 3.5 3-3 5 5" strokeLinejoin="round" />
+    </>
+  ),
+  heading: <path d="M6 5v14M18 5v14M6 12h12" />,
+  list: <path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01" strokeWidth={2} />,
+  'list-ordered': <path d="M10 7h10M10 12h10M10 17h10M4 5.5l1.5-1v5M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 4h3" strokeLinejoin="round" />,
+  quote: <path d="M5 7h5v5H6.5v1.5A2.5 2.5 0 0 0 9 16M14 7h5v5h-3.5v1.5A2.5 2.5 0 0 0 18 16" strokeLinejoin="round" />,
+  minus: <path d="M4 12h16" />,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  bold: <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" strokeLinejoin="round" strokeWidth={2.1} />,
+  italic: <path d="M10 5h8M6 19h8M14 5l-4 14" />,
+  layers: (
+    <>
+      <path d="M12 4l8.5 4.5L12 13 3.5 8.5z" strokeLinejoin="round" />
+      <path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5" strokeLinejoin="round" />
+    </>
+  ),
+  undo: <path d="M9 7L4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12" strokeLinejoin="round" />,
+  sliders: <path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1M16 4v4M10 10v4M18 16v4" />,
   plus: <path d="M12 5v14M5 12h14" />,
   trash: (
     <>

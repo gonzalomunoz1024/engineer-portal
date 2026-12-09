@@ -149,11 +149,11 @@ export function Studio() {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-stroke-light px-4">
-        <Link to={readerUrl ?? (space ? `/s/${space.slug}` : '/')} className="rounded-full p-1.5 text-secondary hover:bg-surface-secondary" aria-label="Back">
+        <Link to={`/edit/${pageId}${current ? `?block=${current.id}` : ''}`} className="rounded-full p-1.5 text-secondary hover:bg-surface-secondary" aria-label="Back to the page editor" title="Back to the page editor">
           <Icon name="arrow-left" size={18} />
         </Link>
         <div className="flex min-w-0 items-center gap-2 text-footnote">
-          <span className="rounded-full bg-accent-tint px-2 py-0.5 text-caption2 font-semibold tracking-wide text-accent uppercase">Studio</span>
+          <span className="rounded-full bg-accent-tint px-2 py-0.5 text-caption2 font-semibold tracking-wide text-accent uppercase">API tools</span>
           {space && <span className="truncate text-tertiary">{space.name} /</span>}
           <input
             value={content.title}
@@ -269,7 +269,7 @@ function AddBlock({ onAdd }: { onAdd: (t: ViewType) => void }) {
   )
 }
 
-function PublishButton({ disabled, onPublish, first }: { disabled: boolean; onPublish: (note: string) => void; first: boolean }) {
+export function PublishButton({ disabled, onPublish, first }: { disabled: boolean; onPublish: (note: string) => void; first: boolean }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const ref = useRef<HTMLDivElement>(null)

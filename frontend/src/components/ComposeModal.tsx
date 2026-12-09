@@ -86,7 +86,7 @@ function ComposeBody() {
     try {
       const page = await api.applyCompose(job.id)
       close()
-      navigate(`/studio/${page.id}`)
+      navigate(`/edit/${page.id}`)
     } catch (e) {
       toast({ text: (e as Error).message, tone: 'error' })
       setBusy(false)

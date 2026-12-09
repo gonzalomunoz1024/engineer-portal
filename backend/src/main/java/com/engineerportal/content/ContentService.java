@@ -90,13 +90,61 @@ public class ContentService {
     }
 
     public Mono<Page> create(CreatePage req) {
-        String title = req.title() == null || req.title().isBlank() ? "Untitled page" : req.title().trim();
-        return space(req.spaceId()).flatMap(s -> uniqueSlug(s.id(), Slugs.of(title), null).flatMap(slug -> {
-            PageContent draft = new PageContent(title, req.summary(), List.of(), List.of(
-                    new Block(newId(), "prose", null, "Start writing, or add a live view from an API.", null, null, null)));
-            return pages.save(new Page(null, s.id(), slug, req.section(), 100, null, null, draft, null, 0,
-                    Instant.now(), null, 0));
-        }));
+        Mono<PageContent> start = req.fromPageId() == null || req.fromPageId().isBlank()
+                ? Mono.just(new PageContent(null, req.summary(), List.of(), List.of(
+                        new Block(newId(), "prose", null, "", null, null, null))))
+                : page(req.fromPageId()).map(t -> copyOf(t.visible()));
+        return start.flatMap(c -> {
+            String title = req.title() != null && !req.title().isBlank() ? req.title().trim()
+                    : c.title() != null && !c.title().isBlank() ? c.title() : "Untitled page";
+            PageContent draft = new PageContent(title, req.summary() != null ? req.summary() : c.summary(), c.variables(), c.blocks());
+            return space(req.spaceId()).flatMap(s -> uniqueSlug(s.id(), Slugs.of(title), null).flatMap(slug ->
+                    pages.save(new Page(null, s.id(), slug, req.section(), 100, null, null, draft, null, 0,
+                            Instant.now(), null, 0))));
+        });
+    }
+
+    /** Every published page can be a starting point. Capabilities are read from its blocks, never hard coded. */
+    public Flux<ContentDtos.Template> templates() {
+        return spaces.findAll().collectMap(Space::id).flatMapMany(byId -> pages.findAll()
+                .filter(Page::isPublished)
+                .sort(PAGE_ORDER)
+                .map(p -> {
+                    Space s = byId.get(p.spaceId());
+                    PageContent c = p.published();
+                    return new ContentDtos.Template(p.id(), c.title(), c.summary(), s == null ? "" : s.name(),
+                            s == null ? null : s.icon(), capabilities(c), c.blocks().size());
+                }));
+    }
+
+    static List<String> capabilities(PageContent c) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (Block b : c.blocks()) {
+            String md = b.markdown() == null ? "" : b.markdown();
+            if (md.contains("![")) out.add("Screenshots");
+            if (md.startsWith("## ") || md.contains("\n## ") || md.startsWith("1. ") || md.contains("\n1. ")) out.add("Steps");
+            if (b.query() != null) out.add("Live data");
+            switch (b.type()) {
+                case "status" -> out.add("Status grid");
+                case "table" -> out.add("Table");
+                case "chart" -> out.add("Chart");
+                case "timeline" -> out.add("Timeline");
+                case "stat" -> out.add("Numbers");
+                case "callout" -> out.add("Callouts");
+                case "code" -> out.add("Code");
+                case "keyvalue" -> out.add("Details");
+                default -> { }
+            }
+        }
+        if (!c.variables().isEmpty()) out.add("Reader inputs");
+        return List.copyOf(out);
+    }
+
+    private static PageContent copyOf(PageContent c) {
+        List<Block> blocks = c.blocks().stream()
+                .map(b -> new Block(newId(), b.type(), b.title(), b.markdown(), b.query(), b.transform(), b.options()))
+                .toList();
+        return new PageContent(c.title(), c.summary(), c.variables(), blocks);
     }
 
     public Mono<Page> saveDraft(String id, SaveDraft req) {

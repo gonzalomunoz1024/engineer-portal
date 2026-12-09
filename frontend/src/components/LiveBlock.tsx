@@ -122,10 +122,10 @@ export function LiveBlock({ block, vars, check, pageId, bare }: Props) {
           )}
           {pageId && (
             <Link
-              to={`/studio/${pageId}?block=${block.id}`}
+              to={`/edit/${pageId}?block=${block.id}`}
               className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
             >
-              Edit in Studio <Icon name="arrow-right" size={13} />
+              Edit this view <Icon name="arrow-right" size={13} />
             </Link>
           )}
         </div>

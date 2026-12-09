@@ -14,7 +14,7 @@ import { NotFound } from './NotFound'
 import { Reader } from './Reader'
 
 /** A space: a slim rail of its pages on the left, the page (or the landing page) on the right. */
-export function SpaceView({ onCompose }: { onCompose: () => void }) {
+export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string) => void }) {
   const { space: spaceSlug = '', page: pageSlug } = useParams()
   const [space, setSpace] = useState<Space | null>(null)
   const [pages, setPages] = useState<PageSummary[] | null>(null)
@@ -50,15 +50,8 @@ export function SpaceView({ onCompose }: { onCompose: () => void }) {
 
   if (missing) return <NotFound message="This space does not exist." />
 
-  const newPage = async () => {
-    if (!space) return
-    try {
-      const p = await api.createPage({ spaceId: space.id, title: 'Untitled page' })
-      navigate(`/studio/${p.id}`)
-    } catch (e) {
-      toast({ text: (e as Error).message, tone: 'error' })
-    }
-  }
+  const newPage = () => onNewPage(space?.id)
+
 
   return (
     <div className="mx-auto flex max-w-[1280px] gap-10 px-5">

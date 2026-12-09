@@ -428,3 +428,15 @@ body {
 textarea.field { resize: vertical; line-height: 1.5; }
 .field-mono { font-family: var(--font-mono); font-size: 13px; }
 }
+
+/* ---- page editor ---------------------------------------------------------------------- */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--color-text-tertiary);
+}
+.tiptap img.ProseMirror-selectednode { outline: 3px solid var(--color-neutral); outline-offset: 2px; }
+.tiptap:focus { outline: none; }
+.editor-block > .prose-portal > :first-child, .editor-block .tiptap > :first-child { margin-top: 0; }

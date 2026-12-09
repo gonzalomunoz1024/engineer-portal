@@ -120,7 +120,7 @@ public class ComposerService {
             if (job.draft() == null) return Mono.error(new IllegalArgumentException("The draft is not ready yet"));
             if (job.pageId() != null) return content.page(job.pageId());
             PageContent d = job.draft();
-            return content.create(new CreatePage(job.request().spaceId(), d.title(), null, d.summary()))
+            return content.create(new CreatePage(job.request().spaceId(), d.title(), null, d.summary(), null))
                     .flatMap(p -> content.saveDraft(p.id(), new SaveDraft(d, null, null, null, null, null)))
                     .flatMap(p -> jobs.save(job.applied(p.id())).thenReturn(p));
         });

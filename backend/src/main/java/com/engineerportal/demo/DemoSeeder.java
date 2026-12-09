@@ -82,7 +82,7 @@ public class DemoSeeder {
     private Mono<Space> loadSpace(SeedSpace s) {
         return content.saveSpace(new Space(null, s.slug(), s.name(), s.tagline(), s.icon(), s.accent(), s.order() == null ? 99 : s.order(), null))
                 .flatMap(space -> Flux.fromIterable(s.pages() == null ? List.<SeedPage>of() : s.pages())
-                        .concatMap(p -> content.create(new CreatePage(space.id(), p.content().title(), p.section(), null))
+                        .concatMap(p -> content.create(new CreatePage(space.id(), p.content().title(), p.section(), null, null))
                                 .flatMap(created -> content.saveDraft(created.id(), new SaveDraft(p.content(),
                                         p.section(), p.order(), p.owner(), p.reviewBy(), p.slug())))
                                 .flatMap(saved -> content.publish(saved.id(), "Sample content"))
