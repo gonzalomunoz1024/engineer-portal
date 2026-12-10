@@ -10,6 +10,7 @@ import { download, pageToHtml, settled } from '../lib/exportHtml'
 import { cx } from '../lib/cx'
 import { formatDate, timeAgo } from '../lib/data'
 import type { PageFreshness, ReaderPage, Variable } from '../types'
+import { isDone, PRIMER_EVENT } from '../views/Terminal'
 import { NotFound } from './NotFound'
 
 /** A published page, read live. Variables live in the URL, so any link is a shareable answer. */
@@ -74,13 +75,19 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
   const { content, page: meta } = page
   const checkFor = (blockId: string) => fresh?.blocks.find((b) => b.blockId === blockId)
 
-  const setVar = (name: string, value: string) => {
-    const next = new URLSearchParams(params)
-    const def = content.variables.find((v) => v.name === name)?.defaultValue ?? ''
-    if (value === def) next.delete(name)
-    else next.set(name, value)
-    setParams(next, { replace: true })
+  const setVars = (values: Record<string, string>) => {
+    // build on the latest params, so two quick edits in a row both stick
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      for (const [name, value] of Object.entries(values)) {
+        const def = content.variables.find((v) => v.name === name)?.defaultValue ?? ''
+        if (value === def) next.delete(name)
+        else next.set(name, value)
+      }
+      return next
+    }, { replace: true })
   }
+  const setVar = (name: string, value: string) => setVars({ [name]: value })
 
   return (
     <article ref={articleRef} className="animate-fade-in mx-auto max-w-[760px]">
@@ -95,6 +102,7 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
             </span>
           )}
           {meta.owner && <span>Owned by {meta.owner}</span>}
+          <PrimerProgress ids={content.blocks.filter((b) => b.type === 'terminal').map((b) => b.id)} />
           {meta.updatedAt && <span>Updated {timeAgo(meta.updatedAt)}</span>}
           <button data-export="skip" onClick={exportHtml} disabled={exporting} title="Download this page as one HTML file, live data included"
             className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
@@ -110,12 +118,32 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
 
       <div className="mt-10 space-y-12">
         {content.blocks.map((b) => (
-          <LiveBlock key={b.id} block={b} vars={vars} check={checkFor(b.id)} pageId={meta.id} />
+          <LiveBlock key={b.id} block={b} vars={vars} check={checkFor(b.id)} pageId={meta.id} onVars={setVars} />
         ))}
       </div>
 
       <PageFooter pageId={meta.id} owner={meta.owner} reviewBy={meta.reviewBy} version={meta.version} />
     </article>
+  )
+}
+
+/** "3 of 8 steps done" for primers: the reader's own ticks on terminal steps, kept in this browser. */
+function PrimerProgress({ ids }: { ids: string[] }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const on = () => tick((n) => n + 1)
+    window.addEventListener(PRIMER_EVENT, on)
+    return () => window.removeEventListener(PRIMER_EVENT, on)
+  }, [])
+  if (ids.length < 2) return null
+  const done = ids.filter(isDone).length
+  return (
+    <span className="inline-flex items-center gap-2" title="Tick a step when it works. Kept in this browser.">
+      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-secondary">
+        <span className="block h-full rounded-full bg-healthy transition-all" style={{ width: `${(100 * done) / ids.length}%` }} />
+      </span>
+      {done === ids.length ? 'All steps done' : `${done} of ${ids.length} steps done`}
+    </span>
   )
 }
 

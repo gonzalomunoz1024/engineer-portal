@@ -38,6 +38,8 @@ export type ViewType =
   | 'code'
   | 'json'
   | 'html'
+  | 'terminal'
+  | 'apicall'
 
 export interface Column {
   field: string

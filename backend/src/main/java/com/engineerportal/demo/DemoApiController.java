@@ -195,8 +195,66 @@ public class DemoApiController {
         return out;
     }
 
+    /** Requests sent from the portal (the API primer). They move through their steps over about 30 seconds. */
+    private final java.util.concurrent.ConcurrentHashMap<String, Map<String, Object>> sent = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger nextId = new java.util.concurrent.atomic.AtomicInteger(3100);
+
+    @PostMapping("/requests")
+    public Map<String, Object> submit(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> b = body == null ? Map.of() : body;
+        String type = String.valueOf(b.getOrDefault("type", "postgres-database"));
+        Map<String, Object> rt = resourceTypes().stream().filter(t -> type.equals(t.get("type"))).findFirst()
+                .orElse(resourceTypes().get(0));
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", "REQ-" + nextId.getAndIncrement());
+        r.put("resource", String.valueOf(b.getOrDefault("name", "my-" + type)));
+        r.put("type", rt.get("type"));
+        r.put("team", String.valueOf(b.getOrDefault("team", "payments")));
+        r.put("workflow", rt.get("workflow"));
+        r.put("suite", rt.get("suite"));
+        r.put("environment", String.valueOf(b.getOrDefault("environment", "dev")));
+        r.put("submittedAt", Instant.now().toString());
+        sent.put((String) r.get("id"), r);
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("status", "submitted");
+        out.put("next", "GET /requests/" + r.get("id"));
+        return out;
+    }
+
+    private Map<String, Object> sentDetail(Map<String, Object> r) {
+        Instant t0 = Instant.parse((String) r.get("submittedAt"));
+        long s = java.time.Duration.between(t0, Instant.now()).getSeconds();
+        String status = s < 8 ? "evaluating" : s < 25 ? "provisioning" : "succeeded";
+        List<Map<String, Object>> steps = new ArrayList<>();
+        steps.add(step(t0, "Submitted", "done", "Request accepted from " + r.get("team")));
+        steps.add(step(t0.plusSeconds(8), "Guardrail evaluation", s < 8 ? "running" : "done", "Checking the " + r.get("suite") + " suite"));
+        if (s >= 8) steps.add(step(t0.plusSeconds(10), "Provisioning", s < 25 ? "running" : "done", "Running " + r.get("workflow")));
+        if (s >= 25) steps.add(step(t0.plusSeconds(25), "Ready", "done", "Connection details sent to the team vault"));
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("status", status);
+        out.put("steps", steps);
+        return out;
+    }
+
+    @GetMapping("/clusters")
+    public List<Map<String, Object>> clusters() {
+        return List.of(
+                cluster("dev-eu-1", "eu-west-1", "dev", "1.31", "healthy", 6, 41),
+                cluster("staging-eu-1", "eu-west-1", "staging", "1.31", "healthy", 9, 58),
+                cluster("prod-eu-1", "eu-west-1", "prod", "1.30", "healthy", 24, 72),
+                cluster("prod-us-1", "us-east-1", "prod", "1.30", "degraded", 30, 88));
+    }
+
+    private static Map<String, Object> cluster(String name, String region, String env, String version, String status, int nodes, int cpu) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", name); m.put("region", region); m.put("environment", env); m.put("version", version);
+        m.put("status", status); m.put("nodes", nodes); m.put("cpuUsedPercent", cpu);
+        return m;
+    }
+
     @GetMapping("/requests/{id}")
     public Map<String, Object> requestDetail(@PathVariable String id) {
+        if (sent.containsKey(id)) return sentDetail(sent.get(id));
         int i = Math.floorMod(id.hashCode(), 20);
         try { i = Integer.parseInt(id.replace("REQ-", "")) - 2400; } catch (NumberFormatException ignored) {}
         if (i < 0 || i >= 20) i = 2;
@@ -498,7 +556,9 @@ public class DemoApiController {
                         Map.entry("/platform/health", Map.of("get", op("Platform", "Component health"))),
                         Map.entry("/releases", Map.of("get", op("Platform", "Roadmap and releases"))),
                         Map.entry("/resource-types", Map.of("get", op("Requests", "Resource types you can request"))),
-                        Map.entry("/requests", Map.of("get", op("Requests", "Resource requests", param("team", false)))),
+                        Map.entry("/requests", Map.of("get", op("Requests", "Resource requests", param("team", false)),
+                                "post", op("Requests", "Send a resource request"))),
+                        Map.entry("/clusters", Map.of("get", op("Platform", "Kubernetes clusters you can deploy to"))),
                         Map.entry("/requests/{id}", Map.of("get", op("Requests", "One request with its steps", pathParam("id")))),
                         Map.entry("/requests/errors", Map.of("get", op("Requests", "Error codes and fixes"))),
                         Map.entry("/findings", Map.of("get", op("Requests", "Drift and compliance findings", param("team", false)))),

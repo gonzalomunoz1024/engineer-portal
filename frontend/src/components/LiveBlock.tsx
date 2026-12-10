@@ -7,6 +7,7 @@ import { timeAgo } from '../lib/data'
 import { hasDataTokens } from '../lib/markdown'
 import type { Block, BlockCheck } from '../types'
 import { ViewRenderer } from '../views/renderers'
+import { fill } from '../views/Terminal'
 import { JsonTree } from './JsonTree'
 import { Icon } from './ui/Icons'
 import { Skeleton } from './ui/Skeleton'
@@ -19,20 +20,22 @@ interface Props {
   pageId?: string
   /** the Studio's preview: always run fresh, hide the reader chrome */
   bare?: boolean
+  onVars?: (v: Record<string, string>) => void
 }
 
 /** One block as readers see it: the view, plus a quiet line that says it is live and where it came from. */
-export function LiveBlock({ block, vars, check, pageId, bare }: Props) {
-  const data = useBlockData(block, vars, bare)
+export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
+  const data = useBlockData(block.type === 'apicall' ? { ...block, query: undefined } : block, vars, bare)
   const now = useNow()
   const [open, setOpen] = useState(false)
-  const live = !!block.query?.connectionId
+  // a "Try it" call has a request but only runs when the reader presses Send
+  const live = !!block.query?.connectionId && block.type !== 'apicall'
 
   if (!live) {
     return (
       <section>
-        {block.title && <BlockTitle title={block.title} />}
-        <ViewRenderer block={block} data={undefined} vars={vars} />
+        {block.title && <BlockTitle title={fill(block.title, vars)} />}
+        <ViewRenderer block={block} data={undefined} vars={vars} onVars={onVars} />
       </section>
     )
   }
@@ -41,7 +44,7 @@ export function LiveBlock({ block, vars, check, pageId, bare }: Props) {
 
   return (
     <section className="group/block">
-      {block.title && <BlockTitle title={block.title} />}
+      {block.title && <BlockTitle title={fill(block.title, vars)} />}
 
       {check?.status === 'BROKEN' && !bare && (
         <div className="mb-3 flex items-start gap-2 rounded-md bg-warning-tint px-3 py-2 text-footnote text-warning">

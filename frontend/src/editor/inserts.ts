@@ -31,6 +31,8 @@ export const INSERTS: Insert[] = [
   { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
   { key: 'html', label: 'HTML', hint: 'A page or widget from an AI agent', icon: 'layers', group: 'write', make: () => ({ type: 'html', markdown: '' }) },
+  { key: 'terminal', label: 'Terminal commands', hint: 'Commands readers copy and run, step by step', icon: 'command', group: 'write',
+    make: () => ({ type: 'terminal', markdown: '# What this command does\n', options: {} }) },
   { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', make: () => ({ type: 'prose', markdown: '---' }) },
   live('table', 'Table', 'Rows from an API, always current', 'grid'),
   live('status', 'Status grid', 'Green, amber and red at a glance', 'heart-pulse'),
@@ -40,6 +42,8 @@ export const INSERTS: Insert[] = [
   live('list', 'Live list', 'Names with a subtitle', 'list'),
   live('keyvalue', 'Details', 'Every field of one record', 'sliders'),
   live('code', 'Live code', 'Source or config from an API', 'command'),
+  { key: 'apicall', label: 'Try-it API call', hint: 'Readers press Send and see the response', icon: 'play', group: 'live',
+    make: () => ({ type: 'apicall', query: { connectionId: '', method: 'GET', path: '', params: {} }, options: {} }) },
 ]
 
 /** Blocks a person edits in place. Everything else is a live view configured in the side panel. */

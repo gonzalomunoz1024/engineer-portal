@@ -37,7 +37,11 @@ export function BlockPanel(props: {
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-4">
-        {block.type === 'html' ? (
+        {block.type === 'terminal' ? (
+          <TerminalSettings block={block} onChange={onChange} />
+        ) : block.type === 'apicall' ? (
+          <ApiCallSettings block={block} onChange={onChange} connections={props.connections} variables={props.variables} onVariables={props.onVariables} />
+        ) : block.type === 'html' ? (
           <HtmlSettings block={block} onChange={onChange} spaceId={props.spaceId} />
         ) : block.type === 'callout' && !block.query ? (
           <Field label="Kind">
@@ -255,6 +259,78 @@ function Status({ run, hasQuery }: { run: ReturnType<typeof useStudioRun>; hasQu
         <><span className="h-1.5 w-1.5 rounded-full bg-critical" /> {r.error ?? `The API answered ${r.status}`}</>
       ) : null}
       {run.transformError && <span className="text-critical">· The transform has an error</span>}
+    </div>
+  )
+}
+
+function TerminalSettings({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const opt = (k: string, v: unknown) => onChange({ ...block, options: { ...block.options, [k]: v } })
+  return (
+    <div className="space-y-5">
+      <Field label="Commands" hint="One command per line. Start a line with # for a note. Use {{name}} for a reader input, such as {{namespace}}.">
+        <textarea value={block.markdown ?? ''} onChange={(e) => onChange({ ...block, markdown: e.target.value })} spellCheck={false}
+          className="field field-mono h-48 w-full resize-y text-[12px] leading-relaxed" placeholder={'# Check you are signed in\nkubectl auth whoami'} />
+      </Field>
+      <Field label="What readers should see" hint="Optional. Shown under the commands so readers know it worked.">
+        <textarea value={(block.options?.output as string) ?? ''} onChange={(e) => opt('output', e.target.value)} spellCheck={false}
+          className="field field-mono h-28 w-full resize-y text-[12px] leading-relaxed" />
+      </Field>
+      <Field label="Shell">
+        <div className="grid grid-cols-2 gap-1.5">
+          {[['bash', 'macOS and Linux'], ['powershell', 'Windows']].map(([v, l]) => (
+            <button key={v} onClick={() => opt('shell', v)}
+              className={cx('rounded-lg border px-3 py-2 text-footnote', ((block.options?.shell as string) ?? 'bash') === v ? 'border-accent bg-accent-tint font-medium' : 'border-stroke-light hover:bg-surface-secondary')}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </Field>
+    </div>
+  )
+}
+
+function ApiCallSettings({ block, onChange, connections, variables, onVariables }: {
+  block: Block
+  onChange: (b: Block) => void
+  connections: Connection[]
+  variables: Variable[]
+  onVariables: (v: Variable[]) => void
+}) {
+  const q = block.query ?? { connectionId: '', method: 'GET', path: '', params: {} }
+  const setQ = (patch: Partial<typeof q>) => onChange({ ...block, query: { ...q, ...patch } })
+  const capture = Object.entries((block.options?.capture as Record<string, string>) ?? {})
+  const [name, field] = capture[0] ?? ['', '']
+  const setCapture = (n: string, f: string) => {
+    onChange({ ...block, options: { ...block.options, capture: n ? { [n]: f } : {} } })
+    if (n && !variables.some((v) => v.name === n)) onVariables([...variables, { name: n, label: humanize(n), defaultValue: '' }])
+  }
+  const body = typeof q.body === 'string' ? q.body : q.body == null ? '' : JSON.stringify(q.body, null, 2)
+  return (
+    <div className="space-y-5">
+      <Field label="API">
+        <select className="field w-full" value={q.connectionId || connections[0]?.id || ''} onChange={(e) => setQ({ connectionId: e.target.value })}>
+          {connections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Request" hint="Use {{name}} for a reader input, such as /requests/{{requestId}}.">
+        <div className="flex gap-1.5">
+          <select className="field w-24" value={q.method} onChange={(e) => setQ({ method: e.target.value })}>
+            {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => <option key={m}>{m}</option>)}
+          </select>
+          <input className="field field-mono min-w-0 flex-1" value={q.path} onChange={(e) => setQ({ path: e.target.value, connectionId: q.connectionId || connections[0]?.id || '' })} placeholder="/requests" />
+        </div>
+      </Field>
+      {q.method !== 'GET' && (
+        <Field label="Body (JSON)">
+          <textarea className="field field-mono h-36 w-full resize-y text-[12px]" value={body} onChange={(e) => setQ({ body: e.target.value })} spellCheck={false} placeholder={'{\n  "name": "{{name}}"\n}'} />
+        </Field>
+      )}
+      <Field label="Save from the response" hint="Optional. Puts a value from the response into a reader input, so the next steps can use it.">
+        <div className="flex gap-1.5">
+          <input className="field min-w-0 flex-1" value={name} onChange={(e) => setCapture(e.target.value.replace(/[^\w-]/g, ''), field)} placeholder="Input, e.g. requestId" />
+          <input className="field field-mono min-w-0 flex-1" value={field} onChange={(e) => setCapture(name, e.target.value)} placeholder="Field, e.g. id" />
+        </div>
+      </Field>
     </div>
   )
 }

@@ -368,7 +368,7 @@ function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onD
           onClick={onSelect}
           className={cx('relative -mx-3 cursor-pointer rounded-xl px-3 py-3 transition', selected ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-stroke')}
         >
-          {block.query?.path ? (
+          {block.query?.path || block.type === 'terminal' ? (
             <div className="pointer-events-none">
               <LiveBlock block={block} vars={vars} bare />
             </div>

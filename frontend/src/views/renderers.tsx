@@ -1,4 +1,6 @@
+import { ApiCall } from './ApiCall'
 import { HtmlFrame } from './HtmlFrame'
+import { Terminal } from './Terminal'
 import { useMemo, useState } from 'react'
 import { cx } from '../lib/cx'
 import {
@@ -22,13 +24,15 @@ interface ViewProps {
   block: Block
   data: unknown
   vars: Record<string, string>
+  /** lets a "Try it" call fill reader inputs for the next steps */
+  onVars?: (v: Record<string, string>) => void
 }
 
 const bind = (b: Block, slot: string) => b.options?.bind?.[slot]
 const opt = <T,>(b: Block, key: string, fallback: T): T => (b.options?.[key] as T | undefined) ?? fallback
 
 /** Draws one block with its (already transformed) data. Unknown types fall back to JSON. */
-export function ViewRenderer({ block, data, vars }: ViewProps) {
+export function ViewRenderer({ block, data, vars, onVars }: ViewProps) {
   switch (block.type) {
     case 'prose':
       return <Prose md={block.markdown ?? ''} data={data} vars={vars} />
@@ -50,6 +54,10 @@ export function ViewRenderer({ block, data, vars }: ViewProps) {
       return <KeyValue data={data} />
     case 'code':
       return <Code block={block} data={data} />
+    case 'terminal':
+      return <Terminal block={block} vars={vars} />
+    case 'apicall':
+      return <ApiCall block={block} vars={vars} onVars={onVars} />
     case 'html':
       return block.markdown?.trim() ? <HtmlFrame html={block.markdown} vars={vars} title={block.title} /> : null
     default:

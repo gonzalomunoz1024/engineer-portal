@@ -101,11 +101,17 @@ public class FreshnessService {
 
     // ---- the check ------------------------------------------------------------------------------
 
+    /** Blocks the guardian re-runs on its own: reads only. A "Try it" call is sent by a reader, never by us. */
+    static boolean autoChecked(Block b) {
+        return b.query() != null && b.query().connectionId() != null && !"apicall".equals(b.type())
+                && (b.query().method() == null || "GET".equalsIgnoreCase(b.query().method()));
+    }
+
     Mono<PageFreshness> checkPage(Page page) {
         if (!page.isPublished()) return summarize(page);
         Map<String, String> vars = defaults(page.published().variables());
         List<Block> live = page.published().blocks().stream()
-                .filter(b -> b.query() != null && b.query().connectionId() != null).toList();
+                .filter(FreshnessService::autoChecked).toList();
         return Flux.fromIterable(live)
                 .concatMap(b -> checks.findById(BlockCheck.key(page.id(), b.id()))
                         .map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty())
@@ -211,7 +217,7 @@ public class FreshnessService {
     PageFreshness score(Page page, List<BlockCheck> blockChecks, List<Feedback> fb, Space space) {
         Set<String> liveIds = new LinkedHashSet<>();
         if (page.published() != null)
-            page.published().blocks().stream().filter(b -> b.query() != null).forEach(b -> liveIds.add(b.id()));
+            page.published().blocks().stream().filter(FreshnessService::autoChecked).forEach(b -> liveIds.add(b.id()));
         List<BlockCheck> current = blockChecks.stream().filter(c -> liveIds.contains(c.blockId())).toList();
 
         double blocks = 1.0;

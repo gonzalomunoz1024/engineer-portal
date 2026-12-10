@@ -129,6 +129,8 @@ public class ContentService {
             }
             if (md.contains("![")) out.add("Screenshots");
             if (md.startsWith("## ") || md.contains("\n## ") || md.startsWith("1. ") || md.contains("\n1. ")) out.add("Steps");
+            if ("terminal".equals(b.type())) { out.add("Terminal playground"); continue; }
+            if ("apicall".equals(b.type())) { out.add("Try-it API calls"); continue; }
             if (b.query() != null) out.add("Live data");
             switch (b.type()) {
                 case "status" -> out.add("Status grid");

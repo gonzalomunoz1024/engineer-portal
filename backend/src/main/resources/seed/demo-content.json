@@ -1731,11 +1731,277 @@
       "owner": "Platform SRE"
     },
     {
+      "slug": "kubernetes",
+      "name": "Kubernetes",
+      "tagline": "Clusters, namespaces and deploying your services",
+      "icon": "☸️",
+      "accent": "blue",
+      "order": 4,
+      "kind": "product",
+      "owner": "Platform K8s team",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "platform-k8s",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Kubernetes",
+            "summary": "Run your services on the platform's EKS clusters.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We run the shared EKS clusters, one per environment and region. You get a namespace through **Infrastructure requests**, then deploy into it with `kubectl` or your CI.\n\nNew here? Start with **Deploy your first service with kubectl**."
+              },
+              {
+                "type": "status",
+                "title": "Clusters",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/clusters"
+                },
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "environment"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "deploy-your-first-service-with-kubectl",
+          "order": 1,
+          "section": "Primers",
+          "owner": "platform-k8s",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Deploy your first service with kubectl",
+            "summary": "From an empty laptop to a running, reachable service on the platform's Kubernetes, in ten steps and about 20 minutes.",
+            "variables": [
+              {
+                "name": "cluster",
+                "label": "Cluster",
+                "defaultValue": "dev-eu-1"
+              },
+              {
+                "name": "region",
+                "label": "Region",
+                "defaultValue": "eu-west-1"
+              },
+              {
+                "name": "namespace",
+                "label": "Your namespace",
+                "defaultValue": "payments-dev"
+              },
+              {
+                "name": "app",
+                "label": "App name",
+                "defaultValue": "hello-api"
+              },
+              {
+                "name": "image",
+                "label": "Image",
+                "defaultValue": "ghcr.io/acme/hello-api:1.4.2"
+              }
+            ],
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "You will install `kubectl`, sign in to a cluster, deploy a small HTTP service into your namespace, call it, ship a new version, roll it back, and clean up.\n\n**Fill in the boxes above first.** Every command on this page uses your answers, so what you copy is ready to run. Tick each step when it works; your progress is saved in this browser.\n\n**You need:** a terminal (macOS, Linux or Windows), an AWS sign-in for the platform account, and a namespace. No namespace yet? Request a `k8s-namespace` under **Infrastructure requests** first; it takes about 4 minutes."
+              },
+              {
+                "type": "table",
+                "title": "Clusters you can deploy to",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/clusters"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Cluster"
+                    },
+                    {
+                      "field": "environment",
+                      "label": "Environment"
+                    },
+                    {
+                      "field": "region",
+                      "label": "Region"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Kubernetes"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "cpuUsedPercent",
+                      "label": "CPU used %"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Install kubectl\n\n`kubectl` is the command-line tool for Kubernetes. Install a version within one minor version of the cluster (the table above shows each cluster's version)."
+              },
+              {
+                "type": "terminal",
+                "markdown": "",
+                "options": {
+                  "output": "Client Version: v1.31.2\nKustomize Version: v5.4.2",
+                  "variants": [
+                    {
+                      "label": "macOS",
+                      "script": "# Install with Homebrew\nbrew install kubectl\n# Check it works\nkubectl version --client"
+                    },
+                    {
+                      "label": "Linux",
+                      "script": "# Download the binary for your CPU\ncurl -LO \"https://dl.k8s.io/release/v1.31.2/bin/linux/amd64/kubectl\"\n# Install it on your PATH\nsudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl\n# Check it works\nkubectl version --client"
+                    },
+                    {
+                      "label": "Windows",
+                      "script": "# Install with winget\nwinget install -e --id Kubernetes.kubectl\n# Check it works\nkubectl version --client"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Sign in to the cluster\n\nThe platform's clusters run on Amazon EKS. Sign in to AWS once, then let the AWS CLI write the cluster into your kubeconfig."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Sign in with your company account (opens a browser)\naws sso login --profile platform\n# Add the cluster to ~/.kube/config\naws eks update-kubeconfig --name {{cluster}} --region {{region}} --profile platform\n# Confirm who you are to the cluster\nkubectl auth whoami",
+                "options": {
+                  "output": "Added new context arn:aws:eks:{{region}}:123456789012:cluster/{{cluster}} to /Users/you/.kube/config\nATTRIBUTE   VALUE\nUsername    you@acme.com\nGroups      [platform:developers system:authenticated]"
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "**Forbidden or Unauthorized?** Your SSO session expired. Run `aws sso login --profile platform` again. If it still fails, you are not in a group for this cluster: ask in **#platform-k8s** with the cluster name.",
+                "options": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Work in your namespace\n\nSet your namespace as the default, so you never deploy into someone else's by accident."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl config set-context --current --namespace={{namespace}}\nkubectl get namespace {{namespace}}\n# What you are allowed to do here\nkubectl auth can-i create deployments",
+                "options": {
+                  "output": "Context \"arn:aws:eks:{{region}}:123456789012:cluster/{{cluster}}\" modified.\nNAME              STATUS   AGE\n{{namespace}}     Active   12d\nyes"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Write the manifest\n\nA **Deployment** keeps your pods running; a **Service** gives them one stable address. `kubectl` can write both for you."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# A Deployment with two replicas of your image\nkubectl create deployment {{app}} --image={{image}} --replicas=2 --port=8080 --dry-run=client -o yaml > {{app}}.yaml\n# Separate the two documents\necho \"---\" >> {{app}}.yaml\n# A Service in front of it, on port 80\nkubectl create service clusterip {{app}} --tcp=80:8080 --dry-run=client -o yaml >> {{app}}.yaml\n# Read what you are about to deploy\ncat {{app}}.yaml",
+                "options": {}
+              },
+              {
+                "type": "callout",
+                "markdown": "**Add resource limits.** The platform's admission policy rejects pods without CPU and memory limits. Open `{{vars.app}}.yaml` and add this under the container:\n\n```yaml\nresources:\n  requests: { cpu: 100m, memory: 128Mi }\n  limits:   { cpu: 500m, memory: 256Mi }\n```",
+                "options": {
+                  "tone": "info"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 5. Check it before you apply\n\nA server-side dry run sends the manifest through every admission policy without creating anything. It is the fastest way to find a mistake."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl apply -f {{app}}.yaml --dry-run=server\nkubectl diff -f {{app}}.yaml",
+                "options": {
+                  "output": "deployment.apps/{{app}} created (server dry run)\nservice/{{app}} created (server dry run)"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 6. Deploy\n\nApply the manifest, then wait for the rollout. `rollout status` returns when every replica is ready, or fails after the timeout."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl apply -f {{app}}.yaml\nkubectl rollout status deployment/{{app}} --timeout=120s",
+                "options": {
+                  "output": "deployment.apps/{{app}} created\nservice/{{app}} created\nWaiting for deployment \"{{app}}\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"{{app}}\" successfully rolled out"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 7. See it running"
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl get pods -l app={{app}} -o wide\n# The last lines your service logged\nkubectl logs deployment/{{app}} --tail=20",
+                "options": {
+                  "output": "NAME                         READY   STATUS    RESTARTS   AGE   NODE\n{{app}}-7c9d6b8f5d-4qk2x    1/1     Running   0          41s   ip-10-0-3-17\n{{app}}-7c9d6b8f5d-r8m6t    1/1     Running   0          41s   ip-10-0-5-102\nlistening on :8080"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 8. Call it\n\nForward a local port to the Service, then call it from a **second terminal**. Leave the first one running."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Terminal 1: forward localhost:8080 to the Service\nkubectl port-forward service/{{app}} 8080:80\n# Terminal 2: call it\ncurl -s localhost:8080/healthz",
+                "options": {
+                  "output": "Forwarding from 127.0.0.1:8080 -> 8080\n{\"status\":\"ok\",\"version\":\"1.4.2\"}"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 9. Ship a new version, and roll back\n\nChange the image tag, watch the rolling update, and see how to undo it in one command."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl set image deployment/{{app}} {{app}}={{image}}-next\nkubectl rollout status deployment/{{app}}\n# Every version you have shipped\nkubectl rollout history deployment/{{app}}\n# Undo the last one\nkubectl rollout undo deployment/{{app}}",
+                "options": {
+                  "output": "deployment.apps/{{app}} image updated\ndeployment \"{{app}}\" successfully rolled out\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>\ndeployment.apps/{{app}} rolled back"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 10. Clean up\n\nDelete what you created. Your namespace stays."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl delete -f {{app}}.yaml\nrm {{app}}.yaml",
+                "options": {
+                  "output": "deployment.apps \"{{app}}\" deleted\nservice \"{{app}}\" deleted"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## When something goes wrong\n\n| You see | What it means | Do this |\n| --- | --- | --- |\n| `ImagePullBackOff` | The cluster cannot pull your image | Check the tag exists and the registry allows the cluster's role |\n| `CrashLoopBackOff` | Your app starts, then exits | `kubectl logs deployment/<app> --previous` shows why |\n| `admission webhook ... denied` | A platform policy rejected the manifest | The message names the field; most often missing resource limits |\n| `Forbidden` | You lack permission in this namespace | Ask in **#platform-k8s** with the namespace name |\n\n**Next:** put these commands in your CI pipeline, or request a staging namespace and repeat with a different cluster above."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "slug": "developer-apis",
       "name": "Developer APIs",
       "icon": "⌘",
       "accent": "teal",
-      "order": 4,
+      "order": 5,
       "tagline": "Every API operation, from the published OpenAPI document",
       "pages": [
         {
@@ -1776,6 +2042,269 @@
               }
             ]
           }
+        },
+        {
+          "slug": "automate-infrastructure-requests-with-the-api",
+          "order": 1,
+          "section": "Primers",
+          "owner": "developer-experience",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Automate infrastructure requests with the API",
+            "summary": "Request a database from a script: see what you can ask for, send the request, follow it to ready, and read the guardrail results. Every step runs live on this page.",
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              },
+              {
+                "name": "resourceName",
+                "label": "Database name",
+                "defaultValue": "orders-db"
+              },
+              {
+                "name": "environment",
+                "label": "Environment",
+                "defaultValue": "dev"
+              },
+              {
+                "name": "requestId",
+                "label": "Request ID",
+                "defaultValue": "REQ-2402"
+              }
+            ],
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Everything you can do in the console you can do with the Platform API. This primer builds a script that requests a Postgres database, waits until it is ready, and checks which guardrails it passed.\n\n**Each step calls the real API right here.** Press **Send** to run a step and see the response. Values from one step (like the request ID) carry into the next. When it works, **Copy as curl** gives you the same call for your own script."
+              },
+              {
+                "type": "callout",
+                "markdown": "On this page, calls go through the portal with demo credentials. In your own scripts, set `PLATFORM_API` and `PLATFORM_TOKEN` as in step 1.",
+                "options": {
+                  "tone": "info"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Get a token\n\nIn the platform console, open **Settings → API tokens**, choose **New token**, give it the `requests:write` scope, and copy it. Then set two variables in your terminal:"
+              },
+              {
+                "type": "terminal",
+                "markdown": "export PLATFORM_API=https://platform.acme.internal/api/v1\nexport PLATFORM_TOKEN=paste-your-token-here\n# Check the token works\ncurl -s -H \"Authorization: Bearer $PLATFORM_TOKEN\" $PLATFORM_API/resource-types | jq length",
+                "options": {
+                  "output": "5"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. See what you can request\n\n`GET /resource-types` lists every resource type, the workflow that builds it, and the guardrail suite it must pass. You need the `type` value for step 4."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {}
+              },
+              {
+                "type": "table",
+                "title": "Resource types, live",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "description",
+                      "label": "What you get"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "typicalMinutes",
+                      "label": "Minutes"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Know the rules before you ask\n\nA database request runs the `provision-database` workflow. These guardrails check it **before** anything is created. A `block` guardrail stops the request; a `warn` guardrail lets it through with a note."
+              },
+              {
+                "type": "table",
+                "title": "Guardrails on provision-database",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/provision-database/guardrails"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Suite"
+                    },
+                    {
+                      "field": "enforcement",
+                      "label": "If it fails"
+                    },
+                    {
+                      "field": "stage",
+                      "label": "Runs"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Send the request\n\n`POST /requests` with the resource type and your inputs. The response has the request ID; this page saves it as **Request ID** for the next steps."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "POST",
+                  "path": "/requests",
+                  "body": "{\n  \"type\": \"postgres-database\",\n  \"name\": \"{{resourceName}}\",\n  \"team\": \"{{team}}\",\n  \"environment\": \"{{environment}}\"\n}"
+                },
+                "options": {
+                  "capture": {
+                    "requestId": "id"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 5. Follow it to ready\n\n`GET /requests/{id}` returns the status and every step so far. Press **Send** every few seconds: a database request goes from `evaluating` to `provisioning` to `succeeded` in about 30 seconds here, and a few minutes for real. In a script, poll every 10 seconds until the status is `succeeded`, `failed` or `blocked`."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "options": {}
+              },
+              {
+                "type": "timeline",
+                "title": "Request {{requestId}}, live",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "transform": "steps",
+                "options": {
+                  "bind": {
+                    "date": "at",
+                    "title": "step",
+                    "detail": "detail",
+                    "kind": "status"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 6. Read the guardrail results\n\n`GET /evaluations` shows how the resource did against its suite, guardrail by guardrail. Warnings pass today but are worth fixing before the rule tightens."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations",
+                  "params": {
+                    "resourceId": "{{resourceName}}",
+                    "suite": "data-protection"
+                  }
+                },
+                "options": {}
+              },
+              {
+                "type": "status",
+                "title": "How {{resourceName}} did",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations",
+                  "params": {
+                    "resourceId": "{{resourceName}}",
+                    "suite": "data-protection"
+                  }
+                },
+                "transform": "results",
+                "options": {
+                  "bind": {
+                    "name": "guardrail",
+                    "status": "status",
+                    "detail": "message"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 7. Handle failures in your script\n\nWhen a request fails, the response has an `error.code`. Match on the code, not the message. These are every code and what to do:"
+              },
+              {
+                "type": "table",
+                "title": "Error codes",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/errors"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "code",
+                      "label": "Code"
+                    },
+                    {
+                      "field": "meaning",
+                      "label": "What it means"
+                    },
+                    {
+                      "field": "fix",
+                      "label": "What to do"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 8. Put it together\n\nThe whole flow as one script you can drop into CI. It sends the request, waits, and fails the build if the request did not succeed."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Send the request and keep its ID\nREQ=$(curl -s -X POST \"$PLATFORM_API/requests\" -H \"Authorization: Bearer $PLATFORM_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"type\":\"postgres-database\",\"name\":\"{{resourceName}}\",\"team\":\"{{team}}\",\"environment\":\"{{environment}}\"}' | jq -r .id)\necho \"Sent $REQ\"\n# Wait until it finishes\nwhile STATUS=$(curl -s \"$PLATFORM_API/requests/$REQ\" -H \"Authorization: Bearer $PLATFORM_TOKEN\" | jq -r .status); [ \"$STATUS\" = evaluating ] || [ \"$STATUS\" = provisioning ]; do sleep 10; done\n# Fail the build unless it succeeded\n[ \"$STATUS\" = succeeded ] || { echo \"Request $REQ ended as $STATUS\"; exit 1; }",
+                "options": {
+                  "output": "Sent REQ-3100\n(about 30 seconds later, no output: it succeeded)"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "**Next:** add `GET /evaluations` after the loop to fail on new warnings, or read **Troubleshoot a failed request** under Infrastructure requests for what each status means."
+              }
+            ]
+          }
         }
       ],
       "kind": "product",
@@ -1786,7 +2315,7 @@
       "name": "Roadmap and changelog",
       "icon": "🧭",
       "accent": "gray",
-      "order": 5,
+      "order": 6,
       "tagline": "What shipped and what is next",
       "pages": [
         {
@@ -1829,7 +2358,7 @@
       "tagline": "Sign-in, service accounts and permissions",
       "icon": "🔑",
       "accent": "violet",
-      "order": 6,
+      "order": 7,
       "kind": "product",
       "pages": [
         {
@@ -1865,7 +2394,7 @@
       "tagline": "Databases, caches and streams",
       "icon": "🗄️",
       "accent": "teal",
-      "order": 7,
+      "order": 8,
       "kind": "product",
       "pages": [
         {
