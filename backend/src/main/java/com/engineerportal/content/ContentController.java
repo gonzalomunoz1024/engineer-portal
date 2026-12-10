@@ -45,13 +45,13 @@ public class ContentController {
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Space> createSpace(@RequestBody Space space) {
         return content.saveSpace(new Space(null, space.slug(), space.name(), space.tagline(), space.icon(),
-                space.accent(), space.order(), space.landingPageId(), space.kind()));
+                space.accent(), space.order(), space.landingPageId(), space.kind(), space.owner()));
     }
 
     @PutMapping("/spaces/{id}")
     public Mono<Space> updateSpace(@PathVariable String id, @RequestBody Space space) {
         return content.saveSpace(new Space(id, space.slug(), space.name(), space.tagline(), space.icon(),
-                space.accent(), space.order(), space.landingPageId(), space.kind()));
+                space.accent(), space.order(), space.landingPageId(), space.kind(), space.owner()));
     }
 
     @DeleteMapping("/spaces/{id}")

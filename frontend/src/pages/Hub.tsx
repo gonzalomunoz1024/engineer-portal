@@ -37,7 +37,7 @@ export function Hub({ onCompose, onNewPage }: { onCompose: () => void; onNewPage
           onChange={(t) => setParams(t === 'health' ? {} : { tab: t })}
           options={[
             { value: 'health', label: 'Health' },
-            { value: 'spaces', label: 'Spaces' },
+            { value: 'spaces', label: 'Products' },
             { value: 'connections', label: 'Connections' },
           ]}
         />
@@ -182,7 +182,7 @@ function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
     <div className="space-y-6">
       <div className="flex justify-end">
         <Button onClick={() => setEditing({ accent: 'blue', order: spaces.length + 1 })}>
-          <Icon name="plus" size={15} /> New space
+          <Icon name="plus" size={15} /> New product
         </Button>
       </div>
       {spaces.map((s) => {
@@ -254,19 +254,20 @@ function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages
     }
   }
   const remove = async () => {
-    if (!s.id || !window.confirm(`Delete the space "${s.name}" and all its pages?`)) return
+    if (!s.id || !window.confirm(`Delete the product "${s.name}" and all its pages?`)) return
     await api.deleteSpace(s.id)
     onSaved()
     close()
   }
   return (
     <div className="space-y-4 p-6">
-      <div className="text-[17px] font-semibold">{s.id ? 'Edit space' : 'New space'}</div>
+      <div className="text-[17px] font-semibold">{s.id ? 'Edit product' : 'New product'}</div>
       <div className="grid grid-cols-[4rem_1fr] gap-3">
         <Labeled label="Icon"><input className="field text-center text-[18px]" value={s.icon ?? ''} onChange={(e) => set('icon', e.target.value)} maxLength={4} /></Labeled>
-        <Labeled label="Name"><input autoFocus className="field" value={s.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="Guardrail authors" /></Labeled>
+        <Labeled label="Name"><input autoFocus className="field" value={s.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="Guardrails" /></Labeled>
       </div>
-      <Labeled label="Who it is for"><input className="field" value={s.tagline ?? ''} onChange={(e) => set('tagline', e.target.value)} placeholder="One line readers recognise themselves in" /></Labeled>
+      <Labeled label="What it does"><input className="field" value={s.tagline ?? ''} onChange={(e) => set('tagline', e.target.value)} placeholder="One line on what the product does" /></Labeled>
+      <Labeled label="Owned by"><input className="field" value={s.owner ?? ''} onChange={(e) => set('owner', e.target.value)} placeholder="The team that owns it" /></Labeled>
       <Labeled label="Colour">
         <div className="flex gap-2">
           {ACCENTS.map((a) => (
@@ -279,7 +280,7 @@ function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages
       {s.id && (
         <Labeled label="Landing page">
           <select className="field" value={s.landingPageId ?? ''} onChange={(e) => set('landingPageId', e.target.value || undefined)}>
-            <option value="">A list of the space's pages</option>
+            <option value="">A list of the product's pages</option>
             {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         </Labeled>

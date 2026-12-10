@@ -204,7 +204,7 @@ public class FreshnessService {
     private Mono<PageFreshness> summarize(Page page) {
         Mono<List<BlockCheck>> blockChecks = checks.findByPageId(page.id()).collectList();
         Mono<List<Feedback>> fb = feedback.findByPageId(page.id()).collectList();
-        Mono<Space> space = spaces.findById(page.spaceId()).defaultIfEmpty(new Space(null, "", "", null, null, null, 0, null, null));
+        Mono<Space> space = spaces.findById(page.spaceId()).defaultIfEmpty(new Space(null, "", "", null, null, null, 0, null, null, null));
         return Mono.zip(blockChecks, fb, space).map(t -> score(page, t.getT1(), t.getT2(), t.getT3()));
     }
 

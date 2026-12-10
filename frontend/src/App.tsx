@@ -34,7 +34,7 @@ export default function App() {
     () => [
       { id: 'home', label: 'Go home', icon: 'grid', run: () => navigate('/') },
       { id: 'health', label: 'Page health', hint: 'Hub', icon: 'heart-pulse', run: () => navigate('/hub') },
-      { id: 'spaces', label: 'Manage spaces and pages', hint: 'Hub', icon: 'grid', run: () => navigate('/hub?tab=spaces') },
+      { id: 'spaces', label: 'Manage products and pages', hint: 'Hub', icon: 'grid', run: () => navigate('/hub?tab=spaces') },
       { id: 'connections', label: 'Manage API connections', hint: 'Hub', icon: 'plug', run: () => navigate('/hub?tab=connections') },
       { id: 'new', label: 'New page', hint: 'From a template or blank', icon: 'plus', run: () => openNew() },
       { id: 'compose', label: 'Draft a page with Devin', icon: 'wand', run: () => setCompose(true) },

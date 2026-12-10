@@ -45,7 +45,7 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
     return [...groups.entries()].sort((a, b) => first(a[1]) - first(b[1]))
   }, [published, space])
 
-  if (missing) return <NotFound message="This space does not exist." />
+  if (missing) return <NotFound message="This product does not exist." />
 
   const newPage = () => onNewPage(space?.id)
 
@@ -61,7 +61,10 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
             >
               {space.icon || space.name.charAt(0)}
             </span>
-            <span className="text-[15px] font-semibold leading-tight tracking-tight">{space.name}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] font-semibold leading-tight tracking-tight">{space.name}</span>
+              {space.owner && <span className="block truncate text-caption text-tertiary">{space.owner}</span>}
+            </span>
           </Link>
         ) : (
           <Skeleton className="mb-6 h-8 w-40" />
@@ -149,6 +152,7 @@ function SpaceIndex({
     <div className="animate-fade-in mx-auto max-w-[720px]">
       <h1 className="text-[40px] leading-tight font-semibold tracking-[-0.03em]">{space.name}</h1>
       {space.tagline && <p className="mt-2 text-title3 text-secondary">{space.tagline}</p>}
+      {space.owner && <p className="mt-2 text-footnote text-tertiary">Owned by {space.owner}</p>}
       {pages.length === 0 ? (
         <div className="mt-12">
           <h2 className="text-title3 font-semibold">Add your first page</h2>

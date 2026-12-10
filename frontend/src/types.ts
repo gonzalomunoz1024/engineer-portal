@@ -9,8 +9,10 @@ export interface Space {
   accent?: string
   order: number
   landingPageId?: string
-  /** team: a team's own docs (the default). role is kept only for older data */
-  kind?: 'role' | 'team'
+  /** always product now; older data may say role or team */
+  kind?: string
+  /** the team that owns the product */
+  owner?: string
 }
 
 export interface QuerySpec {

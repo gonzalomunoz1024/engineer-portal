@@ -73,7 +73,7 @@ export function PageSettings({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label>Section in the space</Label>
+            <Label>Section in the product</Label>
             <input className="field" value={meta.section ?? ''} placeholder="e.g. Exemptions" onChange={(e) => onMeta({ ...meta, section: e.target.value || undefined })} />
           </div>
           <div>

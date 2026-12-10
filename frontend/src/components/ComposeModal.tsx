@@ -121,7 +121,7 @@ function ComposeBody() {
             className="field text-[15px]"
           />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Space">
+            <Field label="Product">
               <select className="field" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
                 {spaces.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>

@@ -570,7 +570,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Platform team"
     },
     {
       "slug": "guardrails",
@@ -1057,7 +1058,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Guardrails team"
     },
     {
       "slug": "workflows",
@@ -1660,7 +1662,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Workflow registry team"
     },
     {
       "slug": "platform-operations",
@@ -1724,7 +1727,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Platform SRE"
     },
     {
       "slug": "developer-apis",
@@ -1774,7 +1778,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Developer experience"
     },
     {
       "slug": "roadmap",
@@ -1815,7 +1820,8 @@
           }
         }
       ],
-      "kind": "team"
+      "kind": "product",
+      "owner": "Platform product"
     },
     {
       "slug": "identity-and-access",
@@ -1824,7 +1830,7 @@
       "icon": "🔑",
       "accent": "violet",
       "order": 6,
-      "kind": "team",
+      "kind": "product",
       "pages": [
         {
           "slug": "overview",
@@ -1850,7 +1856,8 @@
             ]
           }
         }
-      ]
+      ],
+      "owner": "Identity team"
     },
     {
       "slug": "data-platform",
@@ -1859,7 +1866,7 @@
       "icon": "🗄️",
       "accent": "teal",
       "order": 7,
-      "kind": "team",
+      "kind": "product",
       "pages": [
         {
           "slug": "overview",
@@ -1908,7 +1915,8 @@
             ]
           }
         }
-      ]
+      ],
+      "owner": "Data platform team"
     }
   ]
 }

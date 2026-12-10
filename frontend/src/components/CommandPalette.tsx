@@ -80,7 +80,7 @@ function PaletteBody({ commands }: { commands: Command[] }) {
     }
     const found: Item[] = hits.map((h) => ({
       key: `${h.kind}:${h.id}`,
-      group: h.kind === 'space' ? 'Spaces' : 'Pages',
+      group: h.kind === 'space' ? 'Products' : 'Pages',
       label: h.title,
       hint: h.subtitle,
       icon: h.kind === 'space' ? 'grid' : 'doc',
@@ -122,7 +122,7 @@ function PaletteBody({ commands }: { commands: Command[] }) {
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search pages, spaces and actions"
+          placeholder="Search pages, products and actions"
           className="no-focus-ring flex-1 bg-transparent text-[17px] outline-none placeholder:text-tertiary"
         />
       </div>

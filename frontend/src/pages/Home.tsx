@@ -11,8 +11,8 @@ import { timeAgo } from '../lib/data'
 import type { PageSummary, Space } from '../types'
 
 /**
- * Engineering Portal's front door, organized by team, not by role. Search first (most people know
- * what they want), then every team's docs, then what changed lately. Any team adds itself in one step.
+ * Engineering Portal's front door, organized by product. Search first (most people know what they
+ * want), then every product's docs, then what changed lately. Any team adds its product in one step.
  */
 export function Home({ onSearch }: { onSearch: () => void }) {
   const [spaces, setSpaces] = useState<Space[] | null>(null)
@@ -44,7 +44,7 @@ export function Home({ onSearch }: { onSearch: () => void }) {
         <div className="text-center">
           <h1 className="animate-fade-in text-[56px] leading-[1.05] font-semibold tracking-[-0.035em]">Engineering Portal</h1>
           <p className="animate-fade-in mx-auto mt-4 max-w-xl text-title3 text-secondary" style={reveal(1)}>
-            Every team's documentation in one place, built on live data.
+            Every product's documentation in one place, built on live data.
           </p>
           <button
             onClick={onSearch}
@@ -61,9 +61,9 @@ export function Home({ onSearch }: { onSearch: () => void }) {
 
         <section className="mt-16">
           <div className="flex items-end justify-between gap-4">
-            <h2 className="text-title2 font-semibold tracking-tight">Teams</h2>
+            <h2 className="text-title2 font-semibold tracking-tight">Products</h2>
             <button onClick={() => setAdding(true)} className="btn btn-primary">
-              <Icon name="plus" size={15} /> Add your team
+              <Icon name="plus" size={15} /> Add your product
             </button>
           </div>
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -82,7 +82,7 @@ export function Home({ onSearch }: { onSearch: () => void }) {
                 <div className="text-[17px] font-semibold tracking-tight">{s.name}</div>
                 {s.tagline && <div className="mt-1 text-footnote text-secondary">{s.tagline}</div>}
                 <div className="mt-auto pt-3 text-caption text-tertiary">
-                  {count(s.id) === 0 ? 'No pages yet' : `${count(s.id)} ${count(s.id) === 1 ? 'page' : 'pages'}`}
+                  {[s.owner, count(s.id) === 0 ? 'No pages yet' : `${count(s.id)} ${count(s.id) === 1 ? 'page' : 'pages'}`].filter(Boolean).join(' · ')}
                 </div>
                 <Icon name="arrow-right" size={16}
                   className="absolute top-5 right-5 text-tertiary opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
@@ -93,8 +93,8 @@ export function Home({ onSearch }: { onSearch: () => void }) {
                 className="flex min-h-32 flex-col items-start justify-center gap-3 rounded-xl border border-dashed border-stroke p-5 text-left text-secondary transition hover:border-accent hover:bg-accent-tint hover:text-accent">
                 <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-secondary"><Icon name="plus" size={18} /></span>
                 <span>
-                  <span className="block text-[17px] font-semibold">Add your team</span>
-                  <span className="block text-footnote text-tertiary">Your own space for your docs, in a minute</span>
+                  <span className="block text-[17px] font-semibold">Add your product</span>
+                  <span className="block text-footnote text-tertiary">Its own home for its docs, in a minute</span>
                 </span>
               </button>
             )}
@@ -123,7 +123,7 @@ export function Home({ onSearch }: { onSearch: () => void }) {
           </section>
         )}
 
-        {adding && <AddTeam onClose={() => setAdding(false)} />}
+        {adding && <AddProduct onClose={() => setAdding(false)} />}
       </main>
     </div>
   )
@@ -132,10 +132,11 @@ export function Home({ onSearch }: { onSearch: () => void }) {
 const ICONS = ['🛠️', '🚀', '🔑', '🗄️', '📦', '🛰️', '💳', '📱', '🧪', '🌐', '⚙️', '📊']
 const ACCENTS = ['blue', 'green', 'orange', 'violet', 'pink', 'teal']
 
-/** One short form: who you are and what you own. The team lands in its new space, ready for a first page. */
-function AddTeam({ onClose }: { onClose: () => void }) {
+/** One short form: the product, what it does, who owns it. It lands in its new home, ready for a first page. */
+function AddProduct({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
   const [tagline, setTagline] = useState('')
+  const [owner, setOwner] = useState('')
   const [icon, setIcon] = useState(ICONS[0])
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -146,10 +147,10 @@ function AddTeam({ onClose }: { onClose: () => void }) {
     setBusy(true)
     try {
       const accent = ACCENTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % ACCENTS.length]
-      const s = await api.createSpace({ name: name.trim(), tagline: tagline.trim() || undefined, icon, accent, order: 50, kind: 'team' })
+      const s = await api.createSpace({ name: name.trim(), tagline: tagline.trim() || undefined, icon, accent, order: 50, kind: 'product', owner: owner.trim() || undefined })
       onClose()
       navigate(`/s/${s.slug}`)
-      toast({ text: `${s.name} is in the portal. Add your first page.`, tone: 'ok' })
+      toast({ text: `${s.name} is in the portal. Add its first page.`, tone: 'ok' })
     } catch (e) {
       toast({ text: (e as Error).message, tone: 'error' })
       setBusy(false)
@@ -159,12 +160,14 @@ function AddTeam({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} width="max-w-md">
       <form onSubmit={(e) => { e.preventDefault(); void create() }} className="p-6">
-        <h2 className="text-title3 font-semibold">Add your team</h2>
-        <p className="mt-1 text-footnote text-secondary">Your team gets its own space for its docs. Anyone can read it; your team writes it.</p>
-        <label className="mt-5 block text-caption font-medium text-secondary">Team name</label>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Payments platform" className="field mt-1.5 w-full" />
-        <label className="mt-4 block text-caption font-medium text-secondary">What you own</label>
+        <h2 className="text-title3 font-semibold">Add your product</h2>
+        <p className="mt-1 text-footnote text-secondary">Your product gets its own home for its docs. Anyone can read it; the team that owns it writes it.</p>
+        <label className="mt-5 block text-caption font-medium text-secondary">Product name</label>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Payments" className="field mt-1.5 w-full" />
+        <label className="mt-4 block text-caption font-medium text-secondary">What it does</label>
         <input value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="Checkout, refunds and payouts" className="field mt-1.5 w-full" />
+        <label className="mt-4 block text-caption font-medium text-secondary">Owned by</label>
+        <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Payments platform team" className="field mt-1.5 w-full" />
         <div className="mt-4 text-caption font-medium text-secondary">Icon</div>
         <div className="mt-1.5 grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Icon">
           {ICONS.map((i) => (
@@ -176,7 +179,7 @@ function AddTeam({ onClose }: { onClose: () => void }) {
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="btn">Cancel</button>
-          <button type="submit" disabled={!name.trim() || busy} className="btn btn-primary">{busy ? 'Adding…' : 'Add team'}</button>
+          <button type="submit" disabled={!name.trim() || busy} className="btn btn-primary">{busy ? 'Adding…' : 'Add product'}</button>
         </div>
       </form>
     </Modal>

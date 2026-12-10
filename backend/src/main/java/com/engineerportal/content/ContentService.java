@@ -54,11 +54,11 @@ public class ContentService {
     }
 
     public Mono<Space> saveSpace(Space s) {
-        if (s.name() == null || s.name().isBlank()) return Mono.error(new IllegalArgumentException("A space needs a name"));
+        if (s.name() == null || s.name().isBlank()) return Mono.error(new IllegalArgumentException("A product needs a name"));
         String slug = s.slug() == null || s.slug().isBlank() ? Slugs.of(s.name()) : Slugs.of(s.slug());
         return spaces.save(new Space(s.id(), slug, s.name().trim(), s.tagline(), s.icon(),
                 s.accent() == null ? "blue" : s.accent(), s.order(), s.landingPageId(),
-                "role".equals(s.kind()) ? "role" : "team"));
+                "product", s.owner() == null || s.owner().isBlank() ? null : s.owner().trim()));
     }
 
     public Mono<Void> deleteSpace(String id) {
