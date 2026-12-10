@@ -1,0 +1,687 @@
+// Checks every claim the README makes against the running portal, in a real browser.
+// Usage: node e2e/claims.js [outdir]   (backend on 8080, frontend on 3000, fresh demo data)
+const { chromium } = require('playwright');
+const fs = require('fs');
+const out = process.argv[2] || 'e2e/out';
+fs.mkdirSync(out, { recursive: true });
+const UI = 'http://localhost:3000', API = 'http://localhost:8080';
+
+const results = [];
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  let p = await ctx.newPage();
+  const errors = [];
+  const watch = (pg) => {
+    pg.on('pageerror', e => errors.push('pageerror ' + pg.url() + ' ' + String(e)));
+    pg.on('console', m => m.type() === 'error' && errors.push('console ' + pg.url() + ' ' + m.text()));
+    // switches file-chooser interception on from the start; without it the first chooser is missed
+    pg.on('filechooser', () => {});
+  };
+  watch(p);
+  let n = 0;
+  const shot = async (name, opts = {}) => {
+    await p.waitForTimeout(opts.wait ?? 700);
+    n++;
+    const file = `${String(n).padStart(2, '0')}-${name}.png`;
+    await p.screenshot({ path: `${out}/${file}`, fullPage: !!opts.full });
+    return file;
+  };
+  const go = async (u, wait = 900) => { await p.goto(UI + u, { waitUntil: 'networkidle' }); await p.waitForTimeout(wait); };
+  const api = async (path, method = 'GET', body) => {
+    const r = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const t = await r.text();
+    let j; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
+    return { status: r.status, body: j };
+  };
+  const need = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const claim = async (area, text, fn) => {
+    const entry = { area, text, ok: false, note: '' };
+    try {
+      entry.note = (await fn()) || '';
+      entry.ok = true;
+    } catch (e) {
+      entry.note = String(e.message || e).split('\n')[0].slice(0, 300);
+      try { entry.shot = await shot('FAILED-' + results.length, { wait: 100 }); } catch { /* page gone */ }
+      await p.keyboard.press('Escape').catch(() => {});
+    }
+    results.push(entry);
+    console.log((entry.ok ? 'PASS ' : 'FAIL ') + area + ' | ' + text + (entry.note ? ' | ' + entry.note : ''));
+  };
+  const publish = async () => {
+    await p.getByRole('button', { name: /^Publish/ }).first().click();
+    await p.waitForTimeout(400);
+    await p.getByRole('button', { name: /^Publish/ }).last().click();
+    await p.waitForTimeout(1500);
+  };
+  const pageByTitle = async (title) => (await api('/v1/pages')).body.find(x => x.title === title);
+
+  // the demo seeds its content on start; wait until all of it is there before judging anything
+  for (let i = 0, last = -1, same = 0; i < 60 && same < 2; i++) {
+    const pages = await api('/v1/pages').then(r => (Array.isArray(r.body) ? r.body.length : 0), () => 0);
+    same = pages > 0 && pages === last ? same + 1 : 0;
+    last = pages;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+
+  // ---------------------------------------------------------------- home and search
+  await claim('Home', 'The home is Engineering Portal, organized by product, each with its owning team', async () => {
+    await go('/');
+    need(await p.getByRole('heading', { name: 'Engineering Portal' }).isVisible(), 'no title');
+    await p.locator('main a[href^="/s/"]').nth(8).waitFor();
+    await p.waitForTimeout(900);
+    const cards = await p.locator('main a[href^="/s/"]').filter({ hasText: /team|SRE|experience|office|pages|page/ }).count();
+    need(cards >= 9, 'expected 9 product cards, saw ' + cards);
+    const text = await p.locator('main').innerText();
+    need(/Platform team/.test(text) && /Guardrails team/.test(text), 'owning teams missing');
+    need(!/What do you do\?/i.test(text), 'role-based home is back');
+    await shot('home');
+    need(/Recently updated/.test(text), 'no recently updated');
+    return cards + ' product cards, each with its team';
+  });
+
+  await claim('Search', 'Search finds pages by words in any order, forgives a typo, and shows the words around a match', async () => {
+    await p.keyboard.press('Control+k');
+    await p.waitForTimeout(300);
+    const box = p.getByPlaceholder('Search pages, products and actions');
+    await box.fill('service deploy');
+    await p.waitForTimeout(600);
+    need(await p.getByRole('dialog').getByText('Deploy your first service with kubectl').isVisible(), 'words in any order not found');
+    await box.fill('kubernets');
+    await p.waitForTimeout(600);
+    need(await p.getByRole('dialog').getByText('Kubernetes').first().isVisible(), 'typo not forgiven');
+    await box.fill('thresholds');
+    await p.waitForTimeout(600);
+    need(await p.getByRole('dialog').getByText(/Thresholds can then change/).isVisible(), 'no snippet for a match in the text');
+    await shot('search-snippet');
+    await p.keyboard.press('Enter');
+    await p.waitForURL(/\/s\/guardrails\//);
+    return 'opened ' + new URL(p.url()).pathname;
+  });
+
+  // ---------------------------------------------------------------- reader
+  await claim('Reader', 'Live views load, and reader inputs live in the URL', async () => {
+    await go('/s/infrastructure-requests/track-your-requests');
+    need(await p.getByText('payments-database-1').first().isVisible(), 'live data missing');
+    const team = p.locator('input').filter({ hasNot: p.locator('[type=checkbox]') }).first();
+    await team.fill('search');
+    await team.press('Enter');
+    await p.waitForTimeout(1200);
+    need(/team=search/.test(p.url()), 'input not in the URL: ' + p.url());
+    need(await p.getByText(/search-/).first().isVisible(), 'views did not follow the input');
+    await shot('reader-inputs-in-url');
+    return p.url().replace(UI, '');
+  });
+
+  await claim('Reader', 'Readers run a published block by its id; the open request endpoint is not used', async () => {
+    const calls = [];
+    p.on('request', r => { if (r.method() === 'POST' && /\/v1\/(invoke|pages\/.+\/run)/.test(r.url())) calls.push(new URL(r.url()).pathname); });
+    await go('/s/platform-operations', 1500);
+    p.removeAllListeners('request');
+    need(calls.length > 0, 'no live calls seen');
+    need(calls.every(c => /\/blocks\/.+\/run$/.test(c)), 'reader used ' + calls.find(c => !/run$/.test(c)));
+    const fake = await api('/v1/pages/nope/blocks/nope/run', 'POST', {});
+    need(fake.status === 404, 'unknown block returned ' + fake.status);
+    return calls.length + ' calls, all by block id';
+  });
+
+  await claim('Reader', 'Live views refresh on their own while the page is open', async () => {
+    await p.clock.install();
+    await go('/s/platform-operations', 1200);
+    let again = 0;
+    p.on('request', r => { if (/\/blocks\/.+\/run$/.test(r.url())) again++; });
+    await p.clock.fastForward(76_000);
+    await p.waitForTimeout(1200);
+    p.removeAllListeners('request');
+    need(again > 0, 'no refresh after 76 seconds');
+    return again + ' refresh calls after a minute';
+  });
+  // a clean page for the rest (the clock above is installed per page)
+  await p.close(); p = await ctx.newPage(); watch(p);
+
+  await claim('Reader', 'Text can carry live values ({{data.path}} tokens)', async () => {
+    const pages = (await api('/v1/pages')).body;
+    let found;
+    for (const pg of pages) {
+      const full = (await api('/v1/pages/' + pg.id)).body;
+      const blk = (full.published?.blocks || []).find(x => /\{\{data\./.test(x.markdown || ''));
+      if (blk) { found = { pg, blk, space: full.spaceId }; break; }
+    }
+    need(found, 'no seeded page uses a data token');
+    const spaces = (await api('/v1/spaces')).body;
+    const sp = spaces.find(s => s.id === found.space);
+    await go(`/s/${sp.slug}/${found.pg.slug}`, 1500);
+    const text = await p.locator('article').innerText();
+    need(!/\{\{data\./.test(text), 'raw token on the page');
+    return found.pg.title;
+  });
+
+  await claim('Reader', '"Was this helpful?" records a vote', async () => {
+    await go('/s/guardrails/build-suites', 1000);
+    const before = (await api('/v1/freshness')).body.find(x => x.pageSlug === 'build-suites');
+    await p.getByRole('button', { name: 'Helpful', exact: true }).click();
+    await p.waitForTimeout(800);
+    need(await p.getByText('Thanks. The owner sees this.').isVisible(), 'no thanks');
+    const after = (await api('/v1/freshness')).body.find(x => x.pageSlug === 'build-suites');
+    need(after.feedbackTotal === before.feedbackTotal + 1, `votes ${before.feedbackTotal} -> ${after.feedbackTotal}`);
+    return `votes ${before.feedbackTotal} -> ${after.feedbackTotal}`;
+  });
+
+  await claim('Reader', 'Download HTML gives one self-contained file with the live data in it', async () => {
+    await go('/s/infrastructure-requests/track-your-requests', 1200);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download HTML/ }).click()]);
+    const file = `${out}/track-your-requests.html`;
+    await dl.saveAs(file);
+    const html = fs.readFileSync(file, 'utf8');
+    need(/payments-database-1/.test(html), 'data not in the file');
+    need(!/<script[^>]+src=/.test(html) && !/<link[^>]+stylesheet/.test(html), 'file depends on outside files');
+    return Math.round(html.length / 1024) + ' KB, no outside files';
+  });
+
+  await claim('Primers', 'CLI primer: commands for your system, copy, mark done, progress kept', async () => {
+    await go('/s/kubernetes/deploy-your-first-service-with-kubectl', 1200);
+    await p.evaluate(() => localStorage.clear());
+    await p.reload({ waitUntil: 'networkidle' });
+    const term = p.locator('div.rounded-xl.shadow-card:has([aria-label="Copy command"])').first();
+    await term.getByRole('tab', { name: 'Linux' }).click();
+    need(/apt|curl|linux/i.test(await term.innerText()), 'Linux commands not shown');
+    await term.locator('[aria-label="Copy command"]').first().click();
+    const copied = await p.evaluate(() => navigator.clipboard.readText());
+    need(copied.length > 3, 'nothing copied');
+    await term.getByRole('checkbox').check();
+    await p.waitForTimeout(400);
+    need(await p.getByText(/1 of \d+ steps done/).first().isVisible(), 'progress not shown');
+    await p.reload({ waitUntil: 'networkidle' });
+    need(await p.getByText(/1 of \d+ steps done/).first().isVisible(), 'progress lost on reload');
+    await shot('cli-primer');
+    return 'copied "' + copied.slice(0, 40) + '"';
+  });
+
+  await claim('Primers', 'API primer: Send runs the real call, and the response feeds the next step', async () => {
+    await go('/s/developer-apis/automate-infrastructure-requests-with-the-api', 1200);
+    const paths = [];
+    p.on('request', r => { if (r.method() === 'POST' && /\/v1\//.test(r.url())) paths.push(new URL(r.url()).pathname); });
+    const post = p.locator('div.rounded-xl.shadow-card').filter({ hasText: /^POST/ }).first();
+    await post.scrollIntoViewIfNeeded();
+    await post.getByRole('button', { name: /^Send/ }).click();
+    await p.waitForTimeout(1500);
+    p.removeAllListeners('request');
+    need(/20[01] OK/.test(await post.innerText()), 'no OK response');
+    const id = new URL(p.url()).searchParams.get('requestId');
+    need(id && id !== 'REQ-2402', 'request id not carried into the page inputs: ' + id);
+    need(paths.some(x => /\/blocks\/.+\/run$/.test(x)) && !paths.includes('/v1/invoke'), 'Send did not go by block id: ' + paths.join(','));
+    await shot('api-primer-send');
+    return 'new request ' + id + ' now drives the next steps';
+  });
+
+  await claim('Reader', 'A custom HTML page runs in a sandboxed frame and reads live data', async () => {
+    const pages = (await api('/v1/pages')).body;
+    let hit;
+    for (const pg of pages) {
+      const full = (await api('/v1/pages/' + pg.id)).body;
+      if ((full.published?.blocks || []).some(x => x.type === 'html')) { hit = { pg, full }; break; }
+    }
+    if (!hit) return 'no seeded HTML page; covered by the AI agent checks below';
+    const sp = (await api('/v1/spaces')).body.find(s => s.id === hit.full.spaceId);
+    await go(`/s/${sp.slug}/${hit.pg.slug}`, 2000);
+    const sandbox = await p.locator('iframe').first().getAttribute('sandbox');
+    need(sandbox !== null && !/allow-same-origin/.test(sandbox), 'frame is not sandboxed: ' + sandbox);
+    return hit.pg.title + ' (sandbox="' + sandbox + '")';
+  });
+
+  // ---------------------------------------------------------------- add a product
+  await claim('Products', 'A team adds its product in one step', async () => {
+    await go('/');
+    await p.getByRole('button', { name: /Add (a|your) product/ }).first().click();
+    await p.getByPlaceholder('Payments', { exact: true }).fill('Payments');
+    await p.getByPlaceholder('Payments platform team').fill('Payments platform team');
+    await p.getByPlaceholder('Checkout, refunds and payouts').fill('Checkout, refunds and payouts');
+    await p.getByRole('radio', { name: '💳' }).click();
+    await shot('add-product');
+    await p.getByRole('button', { name: 'Add product' }).click();
+    await p.waitForURL(/\/s\/payments/);
+    await p.waitForTimeout(800);
+    const text = await p.locator('main').innerText();
+    need(/Blank or copied|Describe it|Use your own AI agent/.test(text), 'no ways to start on the empty product');
+    await shot('new-product');
+    return 'lands on /s/payments with three ways to start';
+  });
+
+  // ---------------------------------------------------------------- new page: template
+  await claim('Templates', 'Every published page is a template, filtered by what it shows; picking one copies it into a draft', async () => {
+    await p.getByRole('button', { name: /New page|Blank or copied/ }).first().click();
+    await p.waitForTimeout(900);
+    const sheet = p.getByRole('dialog');
+    const all = await sheet.locator('button:has(h4), button:has(.font-semibold)').count();
+    await sheet.getByRole('tab', { name: 'Status grid' }).click();
+    await p.waitForTimeout(400);
+    await shot('new-page-sheet');
+    const filtered = await sheet.getByText('Status grid').count();
+    need(filtered > 1, 'capability filter shows nothing');
+    await sheet.getByRole('tab', { name: 'All', exact: true }).click();
+    await sheet.getByPlaceholder('Search pages').fill('on-call');
+    await p.waitForTimeout(400);
+    await sheet.locator('button').filter({ hasText: 'Support model and on-call' }).first().click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1800);
+    await p.getByPlaceholder('Page title').fill('Payments support and on-call');
+    await p.waitForTimeout(1500);
+    const id = p.url().split('/edit/')[1].split('?')[0];
+    const pg = (await api('/v1/pages/' + id)).body;
+    need(pg.draft.blocks.length > 2, 'template blocks not copied');
+    need(!pg.publishedAt && !pg.published, 'a new page must start unpublished');
+    await shot('template-copy-in-editor');
+    await publish();
+    return pg.draft.blocks.length + ' blocks copied into a draft, then published';
+  });
+
+  // ---------------------------------------------------------------- editor
+  let editedId;
+  await claim('Editor', 'Type like a document; select text for the format bar', async () => {
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /Blank page/ }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1200);
+    editedId = p.url().split('/edit/')[1].split('?')[0];
+    await p.getByPlaceholder('Page title').fill('Refund a payment');
+    await p.getByPlaceholder('One sentence on what this page is for').fill('Three steps, from the order to the confirmation.');
+    await p.locator('.tiptap').first().click();
+    await p.keyboard.type('Refunds go back to the original card. Most arrive within five days.');
+    for (let i = 0; i < 10; i++) await p.keyboard.press('Shift+ArrowLeft');
+    await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Bold' }).click();
+    await p.waitForTimeout(300);
+    need(await p.locator('.tiptap strong').count() > 0, 'bold not applied');
+    // the link field is part of the bar, not a browser dialog
+    await p.getByRole('button', { name: 'Link', exact: true }).click();
+    await p.getByLabel('Link address').fill('pay.example.com/refunds');
+    await shot('editor-format-bar-link');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(300);
+    need((await p.locator('.tiptap a').first().getAttribute('href')) === 'https://pay.example.com/refunds', 'link not applied');
+    need((await p.locator('.tiptap a').first().innerText()) === 'five days.', 'link is on the wrong words: ' + await p.locator('.tiptap a').first().innerText());
+    await p.keyboard.press('ArrowRight');
+    return 'bold and a link applied to the selected words, from the format bar';
+  });
+
+  await claim('Editor', 'Press + to add a block: steps, a callout, a live view set up from plain choices', async () => {
+    const add = async (what) => {
+      await p.getByRole('button', { name: /^Add a block/ }).last().click();
+      await p.getByPlaceholder('What do you want to add?').fill(what);
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(600);
+    };
+    await add('numbered');
+    await p.keyboard.type('Open the order');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('Press Refund');
+    await p.waitForTimeout(300);
+    need(await p.locator('.tiptap ol li').count() === 2, 'numbered steps did not make a list');
+    await add('callout');
+    await p.keyboard.type('A refund cannot be cancelled once it is sent.');
+    await add('status grid');
+    const panel = p.locator('aside');
+    await panel.locator('select').first().selectOption({ label: 'Platform API' }).catch(async () => {
+      const opts = await panel.locator('select').first().locator('option').allInnerTexts();
+      await panel.locator('select').first().selectOption({ label: opts.find(o => /platform/i.test(o)) });
+    });
+    await p.waitForTimeout(600);
+    const what = panel.locator('select').nth(1);
+    const ops = await what.locator('option').allInnerTexts();
+    await what.selectOption({ label: ops.find(o => /health/i.test(o)) });
+    await p.waitForTimeout(2200);
+    await shot('editor-live-block-panel');
+    const text = await p.locator('.editor-block').last().innerText();
+    need(/Orchestrator/.test(text) && /healthy/.test(text), 'live view did not render in the editor: ' + text.slice(0, 80));
+    need(!/\{"/.test(text), 'fields were not chosen for the author; the view shows raw data');
+    return 'picked "' + ops.find(o => /health/i.test(o)) + '", and the name and status fields were chosen for me';
+  });
+
+  await claim('Editor', 'Drag a block by its grip to reorder', async () => {
+    const before = await p.locator('.editor-block').evaluateAll(es => es.map(e => e.innerText.trim().slice(0, 24)));
+    const blocks = p.locator('.editor-block');
+    const count = await blocks.count();
+    await blocks.nth(count - 1).scrollIntoViewIfNeeded();
+    await blocks.nth(count - 1).hover();
+    const grips = p.getByRole('button', { name: 'Drag to move, click for options' });
+    const from = await grips.nth((await grips.count()) - 1).boundingBox();
+    await blocks.first().scrollIntoViewIfNeeded();
+    const from2 = await grips.nth((await grips.count()) - 1).boundingBox();
+    const src = from2 || from;
+    const to = await blocks.first().boundingBox();
+    await p.mouse.move(src.x + 8, src.y + 8);
+    await p.mouse.down();
+    await p.mouse.move(src.x + 8, src.y - 30, { steps: 5 });
+    await p.mouse.move(to.x + 40, Math.max(96, to.y - 60), { steps: 20 });
+    await p.waitForTimeout(250);
+    await p.mouse.up();
+    await p.waitForTimeout(800);
+    const after = await p.locator('.editor-block').evaluateAll(es => es.map(e => e.innerText.trim().slice(0, 24)));
+    const moved = before[before.length - 1];
+    need(JSON.stringify(before) !== JSON.stringify(after), 'order did not change');
+    need(after.indexOf(moved) < before.length - 1, 'the dragged block did not move up');
+    need([...after].sort().join() === [...before].sort().join(), 'a block was lost in the move');
+    await shot('editor-dragged');
+    return `the last block is now number ${after.indexOf(moved) + 1} of ${after.length}`;
+  });
+
+  await claim('Editor', 'Add an image: it is stored by the portal and shown on the page', async () => {
+    const picture = `${out}/upload.png`;
+    await p.screenshot({ path: picture, clip: { x: 0, y: 0, width: 960, height: 540 } });
+    await p.getByRole('button', { name: /^Add a block/ }).last().click();
+    await p.getByPlaceholder('What do you want to add?').fill('image');
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]);
+    await chooser.setFiles(picture);
+    await p.waitForTimeout(2500);
+    const src = await p.locator('.tiptap img').last().getAttribute('src');
+    need(src && /\/v1\/assets\//.test(src), 'image not stored: ' + src);
+    const r = await fetch(UI + src);
+    need(r.status === 200 && /image/.test(r.headers.get('content-type')), 'stored image does not load');
+    return src;
+  });
+
+  await claim('Editor', 'Autosaves, and nothing reaches readers until Publish', async () => {
+    await p.waitForTimeout(1800);
+    const head = await p.locator('header').first().innerText();
+    need(/Draft saved/.test(head), 'no "Draft saved": ' + head.replace(/\n/g, ' ').slice(0, 80));
+    let pg = (await api('/v1/pages/' + editedId)).body;
+    need(pg.draft.title === 'Refund a payment' && pg.draft.blocks.length >= 4, 'draft not saved');
+    need(pg.slug === 'refund-a-payment', 'the address did not follow the title: ' + pg.slug);
+    need(pg.owner === 'Payments platform team', 'the page is not owned by the product team: ' + pg.owner);
+    const before = await api('/v1/spaces/payments/pages/refund-a-payment');
+    need(before.status === 404, 'readers could see the draft: ' + before.status);
+    await publish();
+    pg = (await api('/v1/pages/' + editedId)).body;
+    need(pg.published && pg.published.blocks.length === pg.draft.blocks.length, 'not published');
+    need(!!pg.reviewBy, 'no review date after publishing');
+    await go('/s/payments/' + pg.slug, 1800);
+    need(await p.getByRole('heading', { name: 'Refund a payment' }).isVisible(), 'reader does not show it');
+    await shot('published-page', { full: true });
+    return `before publish readers got ${before.status}; after, /s/payments/${pg.slug} is live with ${pg.published.blocks.length} blocks, review by ${pg.reviewBy}`;
+  });
+
+  // ---------------------------------------------------------------- AI: Devin / own agent
+  await claim('AI', 'Describe a page and the portal builds it from your APIs; you check it before it is created', async () => {
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /Describe it/ }).click();
+    await p.getByPlaceholder(/For example: the health/).fill('Show which platform components are healthy right now so on-call can see problems at a glance');
+    await shot('describe-it');
+    await p.getByRole('button', { name: 'Build it' }).click();
+    await p.waitForTimeout(3000);
+    const sheet = p.getByRole('dialog');
+    need(await sheet.getByText('Which platform components are healthy right now').first().isVisible(), 'no draft title');
+    need(await sheet.getByText(/Orchestrator/).first().isVisible(), 'draft does not show live data');
+    await sheet.getByRole('button', { name: 'Create page' }).scrollIntoViewIfNeeded();
+    await shot('describe-it-draft');
+    await sheet.getByRole('button', { name: 'Create page' }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1800);
+    const id = p.url().split('/edit/')[1].split('?')[0];
+    const pg = (await api('/v1/pages/' + id)).body;
+    need(pg.draft.blocks.some(x => x.type === 'status'), 'no status view in the draft');
+    await publish();
+    return 'draft: ' + pg.draft.blocks.map(x => x.type).join(', ') + ' (local drafter, no Devin key in the demo)';
+  });
+
+  await claim('AI', 'Devin can also build one custom HTML page', async () => {
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /Describe it/ }).click();
+    await p.getByPlaceholder(/For example: the health/).fill('the guardrail suites and how many guardrails each one has');
+    await p.getByRole('radio', { name: 'Custom HTML' }).or(p.getByRole('button', { name: 'Custom HTML' })).first().click();
+    await p.getByRole('button', { name: 'Build it' }).click();
+    await p.waitForTimeout(3500);
+    const sheet = p.getByRole('dialog');
+    need(await sheet.locator('iframe').count() > 0, 'no HTML preview');
+    const inFrame = await sheet.frameLocator('iframe').first().locator('body').innerText();
+    need(inFrame.trim().length > 40, 'HTML preview is empty');
+    await sheet.getByPlaceholder('Name this page').fill('Guardrail suites at a glance');
+    await sheet.getByRole('button', { name: 'Create page' }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1500);
+    await publish();
+    return 'preview shows: ' + inFrame.trim().replace(/\s+/g, ' ').slice(0, 70);
+  });
+
+  await claim('AI', 'Your own AI agent: the skill lists the look and the live APIs; drop its HTML back', async () => {
+    const skill = await fetch(API + '/v1/agent/skill').then(r => r.text());
+    need(/portal\.get\(/.test(skill), 'skill does not explain portal.get');
+    const apis = (skill.match(/^\s*[-|].*GET\s+\/|`GET \//gm) || []).length;
+    need(/\/platform\/health/.test(skill), 'skill does not list the live APIs');
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /Use your own AI agent/ }).click();
+    await p.getByPlaceholder(/What should the page show/).fill('the payment workflows we own and how many teams use them');
+    await p.getByRole('button', { name: 'Copy prompt' }).click();
+    const prompt = await p.evaluate(() => navigator.clipboard.readText());
+    need(/agent\/skill/.test(prompt) && /payment workflows/.test(prompt), 'prompt not copied: ' + prompt.slice(0, 80));
+    await shot('own-agent');
+    const html = `<!doctype html><html><head><title>Payment workflows we own</title></head><body>
+<h2>Workflows</h2><div id="list" class="muted">Loading…</div>
+<script>portal.get('demo-platform', '/platform/health').then(function (d) {
+  document.getElementById('list').innerHTML = d.components.map(function (c) { return '<div class="card">' + c.name + ' <span class="pill">' + c.status + '</span></div>'; }).join('');
+});</script></body></html>`;
+    fs.writeFileSync(`${out}/own-agent.html`, html);
+    await p.locator('input[type=file]').setInputFiles(`${out}/own-agent.html`);
+    await p.waitForTimeout(2200);
+    const sheet = p.getByRole('dialog');
+    const inFrame = await sheet.frameLocator('iframe').first().locator('body').innerText();
+    need(/Orchestrator|Studio/.test(inFrame), 'the agent page did not read live data: ' + inFrame.slice(0, 80));
+    await sheet.getByRole('button', { name: 'Create page' }).scrollIntoViewIfNeeded();
+    await shot('own-agent-preview');
+    await sheet.getByRole('button', { name: 'Create page' }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1500);
+    await publish();
+    await go('/s/payments/payment-workflows-we-own', 2200);
+    const sandbox = await p.locator('iframe').first().getAttribute('sandbox');
+    need(sandbox !== null && !/allow-same-origin/.test(sandbox), 'frame not sandboxed: ' + sandbox);
+    const live = await p.frameLocator('iframe').first().locator('body').innerText();
+    need(/Orchestrator|Studio/.test(live), 'published agent page has no live data');
+    await shot('own-agent-page');
+    return 'skill is ' + Math.round(skill.length / 1024) + ' KB; the page reads live data inside sandbox="' + sandbox + '"';
+  });
+
+  await claim('AI', 'A published agent page can only read: its calls are GETs through its own read-only endpoint', async () => {
+    const calls = [];
+    p.on('request', r => { if (r.method() === 'POST' && /\/v1\//.test(r.url())) calls.push(new URL(r.url()).pathname); });
+    await go('/s/payments/payment-workflows-we-own', 2000);
+    p.removeAllListeners('request');
+    need(calls.some(c => /\/v1\/pages\/.+\/data$/.test(c)), 'agent page did not use the read-only endpoint: ' + calls.join(','));
+    need(!calls.includes('/v1/invoke'), 'agent page used the open request endpoint');
+    const plain = await pageByTitle('Refund a payment');
+    const conns = (await api('/v1/connections')).body;
+    const refused = await api(`/v1/pages/${plain.id}/data`, 'POST', { connection: conns[0].id, path: '/platform/health' });
+    need(refused.status === 404, 'a page without custom HTML could read through the endpoint: ' + refused.status);
+    return 'reads go to /v1/pages/{id}/data; pages without custom HTML are refused (404)';
+  });
+
+  // ---------------------------------------------------------------- studio
+  await claim('API tools', 'Studio: pick an operation from the OpenAPI document, see the data, click fields to bind, preview', async () => {
+    const pg = await pageByTitle('Refund a payment');
+    await go('/studio/' + pg.id, 1500);
+    await p.locator('nav, aside').getByText('Component health').first().click();
+    await p.waitForTimeout(1800);
+    const text = await p.locator('body').innerText();
+    for (const pane of ['Request', 'Data', 'View']) need(new RegExp('\\b' + pane + '\\b').test(text), 'pane missing: ' + pane);
+    need(/latencyMs/.test(text), 'response tree not shown');
+    need(/Orchestrator/.test(text), 'no preview');
+    let runs = 0;
+    p.on('request', r => { if (r.method() === 'POST' && /\/v1\/invoke$/.test(r.url())) runs++; });
+    await p.keyboard.press('Control+Enter');
+    await p.waitForTimeout(900);
+    p.removeAllListeners('request');
+    need(runs > 0, 'Ctrl+Enter did not run the request');
+    await shot('studio', { wait: 600 });
+    return 'three panes, the response as a tree, a live preview, and Ctrl+Enter runs it';
+  });
+
+  // ---------------------------------------------------------------- freshness
+  await claim('Freshness', 'When an API changes shape, the guardian flags the views that broke; Check now shows them in the Hub', async () => {
+    await api('/mock/_drift', 'POST', { enabled: true });
+    await go('/hub', 800);
+    await p.getByRole('button', { name: 'Check now' }).click();
+    await p.waitForTimeout(2500);
+    const text = await p.locator('main').innerText();
+    need(/Track your requests/.test(text) && /no longer|dropped/i.test(text), 'drift not shown in the Hub');
+    await shot('hub-drift');
+    const fr = (await api('/v1/freshness')).body.filter(x => x.issues.length);
+    need(fr.every(x => !/\{\{/.test(x.issues.join(' '))), 'raw {{ }} in an issue');
+    await go('/s/infrastructure-requests/change-delete-or-retry-a-resource', 1500);
+    need(await p.getByText(/may be out of date/).first().isVisible(), 'reader not warned on the broken view');
+    await shot('reader-broken-view');
+    return fr.length + ' pages flagged, scores ' + fr.map(x => x.score).join(', ');
+  });
+
+  await claim('Freshness', 'When the API is right again, everything returns to fresh', async () => {
+    await api('/mock/_drift', 'POST', { enabled: false });
+    await go('/hub', 800);
+    await p.getByRole('button', { name: 'Check now' }).click();
+    await p.waitForTimeout(2500);
+    need(await p.getByText(/Nothing needs you/).isVisible(), 'not calm after reset');
+    const fr = (await api('/v1/freshness')).body;
+    need(fr.every(x => x.score >= 0 && x.score <= 100), 'score out of range');
+    await shot('hub-calm');
+    return fr.length + ' pages checked again, and none needs attention';
+  });
+
+  // ---------------------------------------------------------------- hub
+  await claim('Hub', 'Products and pages: rename and remove, asking first in the portal\'s own look', async () => {
+    const made = await api('/v1/spaces', 'POST', { name: 'Scratch product', owner: 'Nobody', accent: 'blue', order: 99 });
+    need(made.status < 300, 'could not make a product to remove');
+    await api('/v1/pages', 'POST', { spaceId: made.body.id, title: 'Scratch page' });
+    let nativeDialogs = 0;
+    p.on('dialog', d => { nativeDialogs++; d.dismiss(); });
+    await go('/hub?tab=spaces', 900);
+    const row = p.locator('section').filter({ hasText: 'Scratch product' });
+    // rename
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await p.getByPlaceholder('Guardrails', { exact: true }).fill('Scratch product renamed');
+    await p.getByRole('button', { name: 'Save', exact: true }).click();
+    await p.waitForTimeout(700);
+    need(await p.getByText('Scratch product renamed').first().isVisible(), 'rename did not show');
+    // remove a page: asks first, and Cancel keeps it
+    const row2 = p.locator('section').filter({ hasText: 'Scratch product renamed' });
+    await row2.getByText('Scratch page').hover();
+    await row2.getByRole('button', { name: 'Delete page' }).click();
+    await p.waitForTimeout(400);
+    need(await p.getByRole('dialog').getByText(/Delete “Scratch page”\?/).isVisible(), 'no confirmation in the portal');
+    await shot('hub-confirm-delete');
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await p.waitForTimeout(400);
+    need(await row2.getByText('Scratch page').isVisible(), 'Cancel deleted the page');
+    // remove the product
+    await row2.getByRole('button', { name: 'Edit', exact: true }).click();
+    await p.getByRole('button', { name: 'Delete', exact: true }).click();
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: 'Delete product' }).click();
+    await p.waitForTimeout(900);
+    const left = (await api('/v1/spaces')).body.find(x => x.id === made.body.id);
+    const orphans = (await api('/v1/pages')).body.filter(x => x.spaceId === made.body.id);
+    p.removeAllListeners('dialog');
+    need(!left, 'product not removed');
+    need(orphans.length === 0, 'its pages were left behind');
+    need(nativeDialogs === 0, 'a browser dialog appeared');
+    await go('/hub?tab=spaces', 700);
+    await shot('hub-products');
+    return 'renamed, cancelled a delete, then removed the product and its page; no browser dialogs';
+  });
+
+  await claim('Hub', 'Connections never store a secret, and the portal\'s own keys cannot be borrowed', async () => {
+    const conns = (await api('/v1/connections')).body;
+    need(conns.every(c => !('secret' in c) && !('token' in c)), 'a connection carries a secret');
+    const bad = await api('/v1/connections/' + conns[0].id, 'PUT', { ...conns[0], secretEnv: 'DEVIN_API_KEY' });
+    need(bad.status === 400, 'DEVIN_API_KEY accepted as a secret name');
+    await go('/hub?tab=connections', 900);
+    await shot('hub-connections');
+    return 'refused: ' + bad.body.error;
+  });
+
+  // ---------------------------------------------------------------- developer API
+  await claim('API', 'Developers can do all of it by API: create, write, publish, read', async () => {
+    const sp = (await api('/v1/spaces')).body.find(s => s.slug === 'payments');
+    const created = await api('/v1/pages', 'POST', { spaceId: sp.id, title: 'Payout schedule' });
+    need(created.status < 300, 'create failed ' + created.status);
+    const id = created.body.id;
+    const conns = (await api('/v1/connections')).body;
+    const content = { ...created.body.draft, title: 'Payout schedule', summary: 'Written entirely through the API.',
+      blocks: [{ id: 'intro', type: 'prose', markdown: 'Payouts leave every weekday at 09:00.' },
+        { id: 'rel', type: 'table', title: 'Latest releases', query: { connectionId: conns[0].id, method: 'GET', path: '/releases', params: {} }, options: {} }] };
+    const saved = await api('/v1/pages/' + id + '/draft', 'PUT', { content });
+    need(saved.status < 300, 'save draft failed ' + saved.status + ' ' + JSON.stringify(saved.body).slice(0, 100));
+    const pub = await api('/v1/pages/' + id + '/publish', 'POST', { note: 'First version' });
+    need(pub.status < 300, 'publish failed ' + pub.status);
+    const read = await api('/v1/spaces/payments/pages/' + pub.body.slug);
+    need(read.status === 200 && read.body.content.blocks.length === 2, 'read failed');
+    const run = await api(`/v1/pages/${id}/blocks/rel/run`, 'POST', {});
+    need(run.body.ok, 'live block did not run');
+    await go('/s/payments/' + pub.body.slug, 1500);
+    await shot('api-made-page');
+    return 'page made with four calls, live table returns ' + (Array.isArray(run.body.body) ? run.body.body.length : Object.keys(run.body.body).length) + ' items';
+  });
+
+  await claim('Products', 'The product page lists everything the team made', async () => {
+    await go('/s/payments', 1200);
+    const nav = await p.locator('nav, aside').first().innerText();
+    for (const t of ['Payments support and on-call', 'Refund a payment', 'Which platform components are healthy right now', 'Guardrail suites at a glance', 'Payment workflows we own', 'Payout schedule'])
+      need(nav.includes(t.slice(0, 22)), 'missing in the product: ' + t);
+    await shot('product-with-pages');
+    return '6 pages, each made a different way';
+  });
+
+  // ---------------------------------------------------------------- phone and dark
+  await claim('Phone', 'On a phone: search in one tap, and every page of a product within reach', async () => {
+    const m = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const mp = await m.newPage(); watch(mp);
+    await mp.goto(UI + '/s/guardrails', { waitUntil: 'networkidle' });
+    await mp.waitForTimeout(900);
+    const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    need(overflow <= 1, 'page scrolls sideways by ' + overflow + 'px');
+    await mp.getByRole('button', { name: /6 pages/ }).click();
+    await mp.waitForTimeout(400);
+    await mp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-phone-pages.png` });
+    await mp.getByRole('link', { name: 'Build suites' }).click();
+    await mp.waitForURL(/build-suites/);
+    await mp.getByRole('button', { name: 'Search' }).click();
+    await mp.keyboard.type('rego');
+    await mp.waitForTimeout(700);
+    need(await mp.getByRole('dialog').getByText('Write Rego and build OPA bundles').isVisible(), 'search on phone failed');
+    await mp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-phone-search.png` });
+    for (const u of ['/', '/s/kubernetes/deploy-your-first-service-with-kubectl', '/s/developer-apis/automate-infrastructure-requests-with-the-api', '/hub']) {
+      await mp.goto(UI + u, { waitUntil: 'networkidle' });
+      await mp.waitForTimeout(600);
+      const o = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      need(o <= 1, u + ' scrolls sideways by ' + o + 'px');
+    }
+    await m.close();
+    return 'no sideways scrolling on 5 screens';
+  });
+
+  await claim('Look', 'Light and dark, following the system or your choice', async () => {
+    const d = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+    const dp = await d.newPage(); watch(dp);
+    await dp.goto(UI + '/', { waitUntil: 'networkidle' });
+    await dp.waitForTimeout(900);
+    const bg = await dp.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await dp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-dark-home.png` });
+    await dp.goto(UI + '/s/developer-apis/automate-infrastructure-requests-with-the-api', { waitUntil: 'networkidle' });
+    await dp.waitForTimeout(900);
+    await dp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-dark-primer.png` });
+    await d.close();
+    const [r, g, bl] = bg.match(/\d+/g).map(Number);
+    need(r + g + bl < 120, 'dark background is ' + bg);
+    return 'dark background ' + bg;
+  });
+
+  results.push({ area: 'Console', text: 'No errors in the browser console across the whole run', ok: errors.length === 0, note: errors.slice(0, 5).join(' ; ') });
+  console.log((errors.length === 0 ? 'PASS ' : 'FAIL ') + 'Console | ' + errors.length + ' errors ' + errors.slice(0, 5).join(' ; '));
+  fs.writeFileSync(`${out}/results.json`, JSON.stringify(results, null, 2));
+  console.log(`\n${results.filter(r => r.ok).length} of ${results.length} passed`);
+  await b.close();
+})();

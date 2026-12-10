@@ -39,6 +39,8 @@ public class ComposerService {
     private static final Logger log = LoggerFactory.getLogger(ComposerService.class);
     private static final Set<String> FINAL_DEVIN = Set.of("finished", "blocked", "stopped");
     private static final int SAMPLE_CHARS = 8_000;
+    private static final java.time.Duration POLL_EVERY = java.time.Duration.ofSeconds(10);
+    private static final java.time.Duration MAX_WAIT = java.time.Duration.ofMinutes(45);
 
     private final ComposeJobRepository jobs;
     private final ConnectionService connections;
@@ -66,40 +68,66 @@ public class ComposerService {
         return Map.of("provider", settings.configured() ? "devin" : "local", "devinConfigured", settings.configured());
     }
 
-    public Mono<ComposeJob> start(ComposeRequest req) {
-        if (req.prompt() == null || req.prompt().isBlank())
+    public Mono<ComposeJob> start(ComposeRequest asked) {
+        if (asked.prompt() == null || asked.prompt().isBlank())
             return Mono.error(new IllegalArgumentException("Describe the page you want"));
-        if (req.spaceId() == null || req.spaceId().isBlank())
-            return Mono.error(new IllegalArgumentException("Pick a space for the page"));
-        if (req.html()) return startHtml(req);
+        if (asked.spaceId() == null || asked.spaceId().isBlank())
+            return Mono.error(new IllegalArgumentException("Pick a product for the page"));
+        if (asked.html()) return startHtml(asked);
 
-        Mono<Connection> conn = req.connectionId() == null || req.connectionId().isBlank()
-                ? Mono.empty() : connections.get(req.connectionId());
+        Mono<Connection> conn = asked.connectionId() == null || asked.connectionId().isBlank()
+                ? connections.all().next() : connections.get(asked.connectionId());
         return conn.map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty()).flatMap(c -> {
-            Mono<List<Operation>> ops = c.isPresent() ? connections.operations(c.get().id()) : Mono.just(List.of());
-            Mono<Object> sample = c.isPresent() && req.path() != null && !req.path().isBlank()
-                    ? invoke.invoke(new InvokeRequest(c.get().id(), req.method(), req.path(), req.params(), null, null,
-                            null, true)).map(r -> r.ok() && r.body() != null ? r.body() : (Object) "")
-                    : Mono.just("");
-            return Mono.zip(ops, sample).flatMap(t -> {
-                Instant now = Instant.now();
-                Object sampleBody = "".equals(t.getT2()) ? null : t.getT2();
-                if (!settings.configured()) {
-                    PageContent draft = sanitize(LocalDrafter.draft(req, sampleBody), req.connectionId());
-                    return jobs.save(new ComposeJob(null, req, "local", "READY", null, null, null, draft, null,
-                            null, now, now));
-                }
-                String prompt = prompt(req, c.orElse(null), t.getT1(), sampleBody);
-                return devin.start("Portal page: " + LocalDrafter.titleFrom(req.prompt()), prompt, ViewCatalog.outputSchema())
-                        .flatMap(s -> jobs.save(new ComposeJob(null, req, "devin", "RUNNING", s.id(), s.url(),
-                                "working", null, null, null, now, now)))
-                        .onErrorResume(e -> {
-                            log.warn("Devin session failed to start: {}", e.toString());
-                            return jobs.save(new ComposeJob(null, req, "devin", "FAILED", null, null, null, null,
-                                    "Devin could not start a session: " + e.getMessage(), null, now, now));
-                        });
+            Mono<List<Operation>> allOps = c.isPresent()
+                    ? connections.operations(c.get().id()).onErrorReturn(List.of()) : Mono.just(List.of());
+            return allOps.flatMap(ops -> {
+                // no call chosen: start from the operation that best matches the request
+                Operation picked = asked.path() == null || asked.path().isBlank()
+                        ? LocalHtmlDrafter.pick(asked.prompt(), ops)
+                        : ops.stream().filter(o -> o.path().equals(asked.path())).findFirst().orElse(null);
+                String path = asked.path() == null || asked.path().isBlank() ? (picked == null ? null : picked.path()) : asked.path();
+                String method = asked.path() == null || asked.path().isBlank() ? (picked == null ? null : "GET") : asked.method();
+                ComposeRequest req = new ComposeRequest(asked.prompt(), asked.spaceId(),
+                        c.map(Connection::id).orElse(null), method, path, asked.params(), asked.format());
+                Mono<Object> sample = c.isPresent() && path != null
+                        ? invoke.invoke(new InvokeRequest(c.get().id(), method, path, req.params(), null, null,
+                                null, true)).map(r -> r.ok() && r.body() != null ? r.body() : (Object) "")
+                        : Mono.just("");
+                return sample.flatMap(sb -> draftBlocks(req, c.orElse(null), ops, "".equals(sb) ? null : sb,
+                        picked == null ? null : picked.summary()));
             });
         });
+    }
+
+    private Mono<ComposeJob> draftBlocks(ComposeRequest req, Connection c, List<Operation> ops, Object sampleBody,
+                                         String viewTitle) {
+        Instant now = Instant.now();
+        if (!settings.configured()) {
+            PageContent draft = sanitize(LocalDrafter.draft(req, sampleBody, viewTitle), req.connectionId());
+            return jobs.save(new ComposeJob(null, req, "local", "READY", null, null, null, draft, null, null, now, now));
+        }
+        String prompt = prompt(req, c, ops, sampleBody);
+        return devin.start("Portal page: " + LocalDrafter.titleFrom(req.prompt()), prompt, ViewCatalog.outputSchema())
+                .flatMap(s -> jobs.save(new ComposeJob(null, req, "devin", "RUNNING", s.id(), s.url(),
+                        "working", null, null, null, now, now)))
+                .onErrorResume(e -> failedToStart(req, e, now));
+    }
+
+    private Mono<ComposeJob> failedToStart(ComposeRequest req, Throwable e, Instant now) {
+        log.warn("Devin session failed to start: {}", e.toString());
+        return jobs.save(new ComposeJob(null, req, "devin", "FAILED", null, null, null, null,
+                "Devin could not start a session. " + reason(e), null, now, now));
+    }
+
+    /** What went wrong, in words an author can act on. */
+    static String reason(Throwable e) {
+        if (e instanceof org.springframework.web.reactive.function.client.WebClientResponseException w) {
+            int status = w.getStatusCode().value();
+            if (status == 401 || status == 403) return "The Devin key was refused; ask a portal admin to check it.";
+            if (status == 402 || status == 429) return "The Devin account is out of capacity right now; try again later.";
+            return "Devin answered " + status + ".";
+        }
+        return "Devin could not be reached.";
     }
 
     /**
@@ -133,11 +161,7 @@ public class ComposerService {
                                     htmlPrompt(md, req, body), htmlSchema()))
                             .flatMap(s -> jobs.save(new ComposeJob(null, req, "devin", "RUNNING", s.id(), s.url(),
                                     "working", null, null, null, now, now)))
-                            .onErrorResume(e -> {
-                                log.warn("Devin session failed to start: {}", e.toString());
-                                return jobs.save(new ComposeJob(null, req, "devin", "FAILED", null, null, null, null,
-                                        "Devin could not start a session: " + e.getMessage(), null, now, now));
-                            });
+                            .onErrorResume(e -> failedToStart(req, e, now));
                 });
             });
         });
@@ -197,6 +221,12 @@ public class ComposerService {
         return jobs.findById(id).switchIfEmpty(Mono.error(new NotFoundException("Compose job", id))).flatMap(job -> {
             if (!"devin".equals(job.provider()) || !"RUNNING".equals(job.status()) || job.sessionId() == null)
                 return Mono.just(job);
+            Instant now = Instant.now();
+            // browsers poll every few seconds; Devin asks for 10 to 30 seconds between reads
+            if (job.updatedAt() != null && job.updatedAt().isAfter(now.minus(POLL_EVERY))) return Mono.just(job);
+            if (job.createdAt() != null && job.createdAt().isBefore(now.minus(MAX_WAIT)))
+                return jobs.save(job.with("FAILED", job.devinStatus(), null,
+                        "Devin did not finish within " + MAX_WAIT.toMinutes() + " minutes. Open the session to see where it stopped."));
             return devin.state(job.sessionId()).flatMap(st -> {
                 PageContent draft = job.request().html() ? parseHtml(st.structuredOutput())
                         : parse(st.structuredOutput(), job.request().connectionId());
@@ -206,7 +236,13 @@ public class ComposerService {
                         : "RUNNING";
                 String error = "FAILED".equals(status) ? "Devin ended the session without a page draft" : null;
                 return jobs.save(job.with(status, st.status(), draft, error));
-            }).onErrorResume(e -> Mono.just(job));
+            }).onErrorResume(e -> {
+                // a refused key will never recover; anything else may be a blip, so keep waiting
+                if (e instanceof org.springframework.web.reactive.function.client.WebClientResponseException w
+                        && w.getStatusCode().is4xxClientError() && w.getStatusCode().value() != 429)
+                    return jobs.save(job.with("FAILED", job.devinStatus(), null, "Devin stopped answering. " + reason(e)));
+                return jobs.save(job.with("RUNNING", job.devinStatus(), null, null));
+            });
         });
     }
 

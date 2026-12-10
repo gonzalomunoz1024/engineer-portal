@@ -11,9 +11,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -31,14 +34,16 @@ public class ContentService {
     private final PageVersionRepository versions;
     private final FeedbackRepository feedback;
     private final ApplicationEventPublisher events;
+    private final ReactiveMongoTemplate mongo;
 
     public ContentService(SpaceRepository spaces, PageRepository pages, PageVersionRepository versions,
-                          FeedbackRepository feedback, ApplicationEventPublisher events) {
+                          FeedbackRepository feedback, ApplicationEventPublisher events, ReactiveMongoTemplate mongo) {
         this.spaces = spaces;
         this.pages = pages;
         this.versions = versions;
         this.feedback = feedback;
         this.events = events;
+        this.mongo = mongo;
     }
 
     // ---- spaces ---------------------------------------------------------------------------------
@@ -55,14 +60,17 @@ public class ContentService {
 
     public Mono<Space> saveSpace(Space s) {
         if (s.name() == null || s.name().isBlank()) return Mono.error(new IllegalArgumentException("A product needs a name"));
-        String slug = s.slug() == null || s.slug().isBlank() ? Slugs.of(s.name()) : Slugs.of(s.slug());
-        return spaces.save(new Space(s.id(), slug, s.name().trim(), s.tagline(), s.icon(),
-                s.accent() == null ? "blue" : s.accent(), s.order(), s.landingPageId(),
-                "product", s.owner() == null || s.owner().isBlank() ? null : s.owner().trim()));
+        String wanted = s.slug() == null || s.slug().isBlank() ? Slugs.of(s.name()) : Slugs.of(s.slug());
+        // two products may share a name, never an address
+        return spaces.findAll().filter(o -> !o.id().equals(s.id())).map(Space::slug).collectList()
+                .map(taken -> unique(wanted, taken))
+                .flatMap(slug -> spaces.save(new Space(s.id(), slug, s.name().trim(), s.tagline(), s.icon(),
+                        s.accent() == null ? "blue" : s.accent(), s.order(), s.landingPageId(),
+                        "product", s.owner() == null || s.owner().isBlank() ? null : s.owner().trim())));
     }
 
     public Mono<Void> deleteSpace(String id) {
-        return pages.findBySpaceId(id).flatMap(p -> pages.deleteById(p.id())).then(spaces.deleteById(id));
+        return pages.findBySpaceId(id).concatMap(p -> deletePage(p.id())).then(spaces.deleteById(id));
     }
 
     // ---- pages ----------------------------------------------------------------------------------
@@ -84,9 +92,10 @@ public class ContentService {
         return space(spaceSlug).flatMap(s -> pages.findBySpaceIdAndSlug(s.id(), pageSlug)
                 .filter(Page::isPublished)
                 .switchIfEmpty(Mono.error(new NotFoundException("Page", spaceSlug + "/" + pageSlug)))
-                .flatMap(p -> pages.save(new Page(p.id(), p.spaceId(), p.slug(), p.section(), p.order(), p.owner(),
-                        p.reviewBy(), p.draft(), p.published(), p.version(), p.updatedAt(), p.publishedAt(),
-                        p.views() + 1)))
+                // count the visit with an atomic increment: saving the whole page here could overwrite
+                // a draft an author saved a moment ago
+                .flatMap(p -> mongo.updateFirst(Query.query(Criteria.where("_id").is(p.id())),
+                        new Update().inc("views", 1), Page.class).thenReturn(p))
                 .map(p -> new ReaderPage(s, PageSummary.of(p), p.published())));
     }
 
@@ -100,7 +109,8 @@ public class ContentService {
                     : c.title() != null && !c.title().isBlank() ? c.title() : "Untitled page";
             PageContent draft = new PageContent(title, req.summary() != null ? req.summary() : c.summary(), c.variables(), c.blocks());
             return space(req.spaceId()).flatMap(s -> uniqueSlug(s.id(), Slugs.of(title), null).flatMap(slug ->
-                    pages.save(new Page(null, s.id(), slug, req.section(), 100, null, null, draft, null, 0,
+                    // a new page belongs to the team that owns the product, until someone says otherwise
+                    pages.save(new Page(null, s.id(), slug, req.section(), 100, s.owner(), null, draft, null, 0,
                             Instant.now(), null, 0))));
         });
     }
@@ -158,12 +168,23 @@ public class ContentService {
     public Mono<Page> saveDraft(String id, SaveDraft req) {
         return page(id).flatMap(p -> {
             PageContent content = normalize(req.content() == null ? p.draft() : req.content());
-            String wanted = req.slug() == null || req.slug().isBlank() ? p.slug() : Slugs.of(req.slug());
+            String wanted = req.slug() != null && !req.slug().isBlank() ? Slugs.of(req.slug())
+                    : followsTitle(p) ? Slugs.of(content.title()) : p.slug();
             return uniqueSlug(p.spaceId(), wanted, p.id()).flatMap(slug -> pages.save(p.withDraft(content,
                     req.section() == null ? p.section() : req.section(), req.order(),
                     req.owner() == null ? p.owner() : req.owner(),
                     req.reviewBy() == null ? p.reviewBy() : req.reviewBy(), slug)));
         });
+    }
+
+    /**
+     * Until a page is first published its address follows its title, so "Untitled page" never ends up
+     * in a link. Once readers may have the link, or the author has set the address by hand, it stays.
+     */
+    static boolean followsTitle(Page p) {
+        if (p.isPublished() || p.slug() == null) return false;
+        String auto = Slugs.of(p.draft() == null ? null : p.draft().title());
+        return p.slug().equals(auto) || p.slug().matches(java.util.regex.Pattern.quote(auto) + "-\\d+");
     }
 
     public Mono<Page> publish(String id, String note) {
@@ -177,8 +198,16 @@ public class ContentService {
         return versions.findByPageId(pageId).sort(Comparator.comparingInt(PageVersion::version).reversed());
     }
 
+    /** Deletes the page and everything kept about it: versions, feedback and freshness checks. */
     public Mono<Void> deletePage(String id) {
-        return pages.deleteById(id);
+        return pages.deleteById(id)
+                .then(versions.deleteByPageId(id))
+                .then(feedback.deleteByPageId(id))
+                .then(spaces.findAll().filter(s -> id.equals(s.landingPageId()))
+                        .concatMap(s -> spaces.save(new Space(s.id(), s.slug(), s.name(), s.tagline(), s.icon(),
+                                s.accent(), s.order(), null, s.kind(), s.owner())))
+                        .then())
+                .doOnSuccess(v -> events.publishEvent(new ContentDtos.PageDeleted(id)));
     }
 
     public Mono<Feedback> addFeedback(String pageId, boolean helpful, String comment) {
@@ -192,33 +221,41 @@ public class ContentService {
 
     // ---- search ---------------------------------------------------------------------------------
 
+    /** Products and published pages that match every word of the query, best match first. */
     public Flux<SearchHit> search(String q) {
-        String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
-        if (needle.isEmpty()) return Flux.empty();
+        List<String> terms = Search.terms(q);
+        if (terms.isEmpty()) return Flux.empty();
+        record Scored(int score, SearchHit hit) {}
         return spaces.findAll().collectMap(Space::id).flatMapMany(byId -> {
-            Flux<SearchHit> spaceHits = Flux.fromIterable(byId.values())
-                    .filter(s -> matches(needle, s.name(), s.tagline()))
-                    .map(s -> new SearchHit("space", s.id(), s.name(), s.tagline(), s.slug(), null));
-            Flux<SearchHit> pageHits = pages.findAll()
+            Flux<Scored> spaceHits = Flux.fromIterable(byId.values())
+                    .map(s -> new Scored(Search.score(terms, s.name(), s.tagline(), s.owner(), null),
+                            new SearchHit("space", s.id(), s.name(), s.tagline(), s.slug(), null, null)))
+                    // a product outranks its own pages when both match equally
+                    .map(x -> x.score() > 0 ? new Scored(x.score() + 2, x.hit()) : x);
+            Flux<Scored> pageHits = pages.findAll()
                     .filter(Page::isPublished)
                     .filter(p -> byId.containsKey(p.spaceId()))
-                    .filter(p -> matches(needle, p.published().title(), p.published().summary(), p.section(),
-                            blockText(p.published())))
                     .map(p -> {
                         Space s = byId.get(p.spaceId());
-                        return new SearchHit("page", p.id(), p.published().title(),
-                                s.name() + (p.section() == null ? "" : " · " + p.section()), s.slug(), p.slug());
+                        PageContent c = p.published();
+                        String body = blockText(c);
+                        String labels = s.name() + " " + (p.section() == null ? "" : p.section()) + " "
+                                + (p.owner() == null ? "" : p.owner());
+                        int score = Search.score(terms, c.title(), c.summary(), labels, body);
+                        boolean inHead = Search.score(terms, c.title(), c.summary(), labels, null) > 0;
+                        return new Scored(score, new SearchHit("page", p.id(), c.title(),
+                                s.name() + (p.section() == null ? "" : " · " + p.section()), s.slug(), p.slug(),
+                                score > 0 && !inHead ? Search.snippet(terms, body) : null));
                     });
-            return Flux.concat(spaceHits, pageHits).take(30);
+            return Flux.concat(spaceHits, pageHits)
+                    .filter(x -> x.score() > 0)
+                    .sort(Comparator.comparingInt(Scored::score).reversed())
+                    .take(30)
+                    .map(Scored::hit);
         });
     }
 
     // ---- helpers --------------------------------------------------------------------------------
-
-    private static boolean matches(String needle, String... fields) {
-        for (String f : fields) if (f != null && f.toLowerCase(Locale.ROOT).contains(needle)) return true;
-        return false;
-    }
 
     private static String blockText(PageContent c) {
         StringBuilder sb = new StringBuilder();
@@ -253,11 +290,13 @@ public class ContentService {
                 .filter(p -> !p.id().equals(selfId))
                 .map(Page::slug)
                 .collectList()
-                .map(taken -> {
-                    String slug = base;
-                    for (int i = 2; taken.contains(slug); i++) slug = base + "-" + i;
-                    return slug;
-                });
+                .map(taken -> unique(base, taken));
+    }
+
+    static String unique(String base, List<String> taken) {
+        String slug = base;
+        for (int i = 2; taken.contains(slug); i++) slug = base + "-" + i;
+        return slug;
     }
 
     static String newId() {

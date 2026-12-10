@@ -46,8 +46,13 @@ public record Page(
                 d, published, version, Instant.now(), publishedAt, views);
     }
 
+    /** How long a page is trusted before its owner is asked to look at it again. */
+    static final int REVIEW_MONTHS = 6;
+
     public Page publish() {
-        return new Page(id, spaceId, slug, section, order, owner, reviewBy, draft, draft, version + 1,
+        // a page with no review date gets one, so nothing is published and then forgotten
+        LocalDate review = reviewBy != null ? reviewBy : LocalDate.now().plusMonths(REVIEW_MONTHS);
+        return new Page(id, spaceId, slug, section, order, owner, review, draft, draft, version + 1,
                 Instant.now(), Instant.now(), views);
     }
 }

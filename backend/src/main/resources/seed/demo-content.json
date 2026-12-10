@@ -22,7 +22,7 @@
           "landing": true,
           "section": null,
           "order": 0,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Infrastructure requests",
@@ -77,7 +77,7 @@
           "slug": "request-your-first-resource",
           "section": null,
           "order": 1,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Request your first resource",
@@ -134,7 +134,7 @@
           "slug": "track-your-requests",
           "section": null,
           "order": 2,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Track your requests",
@@ -240,7 +240,7 @@
           "slug": "change-delete-or-retry-a-resource",
           "section": null,
           "order": 3,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Change, delete, or retry a resource",
@@ -304,7 +304,7 @@
           "slug": "fix-drift-and-compliance-findings",
           "section": null,
           "order": 4,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Fix drift and compliance findings",
@@ -399,7 +399,7 @@
           "slug": "when-a-guardrail-drops-your-request",
           "section": null,
           "order": 5,
-          "owner": "risk-office",
+          "owner": "Risk office",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "When a guardrail drops your request",
@@ -484,7 +484,7 @@
           "slug": "troubleshoot-a-failed-request",
           "section": null,
           "order": 6,
-          "owner": "platform-enablement",
+          "owner": "Platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Troubleshoot a failed request",
@@ -586,7 +586,7 @@
           "landing": true,
           "section": null,
           "order": 0,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Guardrails",
@@ -627,7 +627,7 @@
           "slug": "write-rego-and-build-opa-bundles",
           "section": null,
           "order": 1,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Write Rego and build OPA bundles",
@@ -798,7 +798,7 @@
           "slug": "build-suites",
           "section": null,
           "order": 2,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Build suites",
@@ -855,7 +855,7 @@
           "slug": "configurations",
           "section": null,
           "order": 3,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Configurations",
@@ -919,7 +919,7 @@
           "slug": "reusable-external-services",
           "section": null,
           "order": 4,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Reusable external services",
@@ -992,7 +992,7 @@
           "slug": "test-policies-before-publishing",
           "section": null,
           "order": 5,
-          "owner": "guardrail-authors",
+          "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
           "content": {
             "title": "Test policies before publishing",
@@ -1074,7 +1074,7 @@
           "landing": true,
           "section": null,
           "order": 0,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Workflows",
@@ -1114,7 +1114,7 @@
           "slug": "your-first-workflow",
           "section": null,
           "order": 1,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Your first workflow",
@@ -1305,7 +1305,7 @@
           "slug": "workflow-contract-and-schema-reference",
           "section": null,
           "order": 2,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Workflow contract and schema reference",
@@ -1370,7 +1370,7 @@
           "slug": "versioning-and-deprecation",
           "section": null,
           "order": 3,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Versioning and deprecation",
@@ -1415,7 +1415,7 @@
           "slug": "local-testing-and-sandbox",
           "section": null,
           "order": 4,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Local testing and sandbox",
@@ -1495,7 +1495,7 @@
           "slug": "attach-guardrails-to-your-workflow",
           "section": null,
           "order": 5,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Attach guardrails to your workflow",
@@ -1559,7 +1559,7 @@
           "slug": "support-model-and-on-call",
           "section": null,
           "order": 6,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
           "content": {
             "title": "Support model and on-call",
@@ -1648,7 +1648,7 @@
         {
           "slug": "workflow-catalog",
           "order": 7,
-          "owner": "platform-workflows",
+          "owner": "Workflow registry team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Workflow catalog",
@@ -1677,7 +1677,7 @@
           "slug": "health",
           "landing": true,
           "order": 0,
-          "owner": "platform-sre",
+          "owner": "Platform SRE",
           "reviewBy": "2027-01-31",
           "content": {
             "title": "Health, observability and alerting",
@@ -1744,7 +1744,7 @@
           "slug": "overview",
           "landing": true,
           "order": 0,
-          "owner": "platform-k8s",
+          "owner": "Platform K8s team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Kubernetes",
@@ -1777,7 +1777,7 @@
           "slug": "deploy-your-first-service-with-kubectl",
           "order": 1,
           "section": "Primers",
-          "owner": "platform-k8s",
+          "owner": "Platform K8s team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Deploy your first service with kubectl",
@@ -2008,7 +2008,7 @@
           "slug": "api-reference",
           "landing": true,
           "order": 0,
-          "owner": "platform-api",
+          "owner": "Developer experience",
           "reviewBy": "2027-03-15",
           "content": {
             "title": "API reference",
@@ -2047,7 +2047,7 @@
           "slug": "automate-infrastructure-requests-with-the-api",
           "order": 1,
           "section": "Primers",
-          "owner": "developer-experience",
+          "owner": "Developer experience",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Automate infrastructure requests with the API",
@@ -2322,7 +2322,7 @@
           "slug": "roadmap",
           "landing": true,
           "order": 0,
-          "owner": "platform-product",
+          "owner": "Platform product",
           "reviewBy": "2027-01-10",
           "content": {
             "title": "Platform roadmap and changelog",
@@ -2365,7 +2365,7 @@
           "slug": "overview",
           "landing": true,
           "order": 0,
-          "owner": "identity-team",
+          "owner": "Identity team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Identity and access",
@@ -2401,7 +2401,7 @@
           "slug": "overview",
           "landing": true,
           "order": 0,
-          "owner": "platform-data",
+          "owner": "Data platform team",
           "reviewBy": "2027-03-01",
           "content": {
             "title": "Data platform",

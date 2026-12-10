@@ -12,13 +12,12 @@ import { NotFound } from './NotFound'
 import { Reader } from './Reader'
 
 /** A space: a slim rail of its pages on the left, the page (or the landing page) on the right. */
-export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string, begin?: NewPageStart) => void }) {
+export function SpaceView({ onNewPage }: { onNewPage: (spaceId?: string, begin?: NewPageStart) => void }) {
   const { space: spaceSlug = '', page: pageSlug } = useParams()
   const [space, setSpace] = useState<Space | null>(null)
   const [pages, setPages] = useState<PageSummary[] | null>(null)
   const [missing, setMissing] = useState(false)
   const navigate = useNavigate()
-  const toast = useToast()
 
   useEffect(() => {
     setSpace(null)
@@ -89,13 +88,13 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
           <button onClick={newPage} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-footnote text-secondary hover:bg-surface-secondary hover:text-primary">
             <Icon name="plus" size={15} /> New page
           </button>
-          <button onClick={onCompose} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-footnote text-secondary hover:bg-surface-secondary hover:text-primary">
-            <Icon name="wand" size={15} /> Draft with Devin
-          </button>
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 py-10">
+      <main className="min-w-0 flex-1 py-6 md:py-10">
+        {space && pages && (
+          <MobileNav space={space} landing={landing} sections={sections} shownSlug={shownSlug} onNew={newPage} />
+        )}
         {space && shownSlug ? (
           <Reader key={`${spaceSlug}/${shownSlug}`} spaceSlug={spaceSlug} pageSlug={shownSlug} />
         ) : space && pages ? (
@@ -108,6 +107,47 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
           </div>
         )}
       </main>
+    </div>
+  )
+}
+
+/** Small screens have no rail: the product and its pages fold into one line above the page. */
+function MobileNav({ space, landing, sections, shownSlug, onNew }: {
+  space: Space
+  landing?: PageSummary
+  sections: [string, PageSummary[]][]
+  shownSlug?: string
+  onNew: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const count = sections.reduce((n, [, ps]) => n + ps.length, 0) + (landing ? 1 : 0)
+  useEffect(() => setOpen(false), [shownSlug])
+  if (count === 0) return null
+  return (
+    <div className="mb-6 md:hidden">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="flex w-full items-center gap-2.5 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-left">
+        <span className="text-[16px]">{space.icon || space.name.charAt(0)}</span>
+        <span className="min-w-0 flex-1 truncate text-footnote font-medium">{space.name}</span>
+        <span className="text-caption text-tertiary">{count} {count === 1 ? 'page' : 'pages'}</span>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} className="text-tertiary" />
+      </button>
+      {open && (
+        <nav className="animate-fade-in mt-2 space-y-4 rounded-xl border border-stroke-light p-2">
+          {landing && <RailLink to={`/s/${space.slug}/${landing.slug}`} active={shownSlug === landing.slug} label="Overview" />}
+          {sections.map(([section, items]) => (
+            <div key={section}>
+              {section && <div className="mb-1 px-2.5 text-caption font-medium text-tertiary">{section}</div>}
+              {items.map((p) => (
+                <RailLink key={p.id} to={`/s/${space.slug}/${p.slug}`} active={shownSlug === p.slug} label={p.title} />
+              ))}
+            </div>
+          ))}
+          <button onClick={onNew} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-footnote text-secondary">
+            <Icon name="plus" size={15} /> New page
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
@@ -158,9 +198,9 @@ function SpaceIndex({
           <h2 className="text-title3 font-semibold">Add your first page</h2>
           <p className="mt-1 text-footnote text-secondary">Pick how you want to start. You can mix all three on one page later.</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <StartCard icon="layers" title="Start from a template" hint="Copy a page that already works, or start blank" onClick={() => onNew('templates')} />
-            <StartCard icon="wand" title="Have Devin build it" hint="Describe the page. Devin builds it from your APIs" onClick={() => onNew('devin')} />
-            <StartCard icon="sparkle" title="Use your own AI agent" hint="Copilot or any agent, with the portal skill" onClick={() => onNew('own')} />
+            <StartCard icon="layers" title="Blank or copied" hint="Start blank, or copy a page that already works." onClick={() => onNew('templates')} />
+            <StartCard icon="wand" title="Describe it" hint="Devin builds the page from your APIs." onClick={() => onNew('devin')} />
+            <StartCard icon="sparkle" title="Use your own AI agent" hint="Copilot or any agent, with the portal skill." onClick={() => onNew('own')} />
           </div>
         </div>
       ) : (

@@ -82,8 +82,15 @@ export const api = {
   operations: (id: string) => get<Operation[]>(`/v1/connections/${enc(id)}/operations`),
   testConnection: (id: string) => post<InvokeResult>(`/v1/connections/${enc(id)}/test`),
 
+  /** authoring tools: run a request that is still being written */
   invoke: (q: QuerySpec, variables: Record<string, string>, fresh = false) =>
     post<InvokeResult>('/v1/invoke', { ...q, variables, fresh }),
+  /** readers: run a published block's saved request; only the page's inputs travel */
+  runBlock: (pageId: string, blockId: string, variables: Record<string, string>, fresh = false) =>
+    post<InvokeResult>(`/v1/pages/${enc(pageId)}/blocks/${enc(blockId)}/run`, { variables, fresh }),
+  /** readers: one read (always a GET) for a published custom HTML page */
+  pageGet: (pageId: string, connection: string, path: string, params: Record<string, string>, variables: Record<string, string>) =>
+    post<InvokeResult>(`/v1/pages/${enc(pageId)}/data`, { connection, path, params, variables }),
 
   freshness: () => get<PageFreshness[]>('/v1/freshness'),
   runFreshness: () => post<PageFreshness[]>('/v1/freshness/run'),

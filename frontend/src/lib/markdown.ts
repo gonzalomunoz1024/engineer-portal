@@ -4,6 +4,11 @@ import { formatValue, getPath } from './data'
 
 marked.setOptions({ gfm: true, breaks: false })
 
+// a link that opens a new tab never hands that tab a way back to this page
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node instanceof Element && node.hasAttribute('target')) node.setAttribute('rel', 'noopener noreferrer')
+})
+
 const TOKEN = /\{\{\s*(data|vars)\.([^}\s]+)\s*}}/g
 
 function escapeHtml(s: string): string {

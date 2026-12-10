@@ -11,7 +11,8 @@ final class ViewCatalog {
     private ViewCatalog() {}
 
     static final List<String> TYPES = List.of(
-            "prose", "callout", "stat", "table", "list", "status", "timeline", "chart", "keyvalue", "code", "json");
+            "prose", "callout", "stat", "table", "list", "status", "timeline", "chart", "keyvalue", "code", "json",
+            "terminal", "apicall");
 
     static final String CONTRACT = """
             Every block is: optional query -> optional JSONata transform -> a view. Field paths in options are
@@ -30,6 +31,14 @@ final class ViewCatalog {
             - keyvalue: output is an object; every key becomes a row.
             - code: output is a string; options.language = rego | json | yaml | bash | ...
             - json: shows the output as a collapsible tree (use only as a last resort).
+            - terminal: commands the reader copies and runs in their own terminal. No query. "markdown" holds the
+              commands, one per line; a line that starts with # is a note shown above the next command; {{name}}
+              inserts a page variable. options.output = what the reader should see (optional);
+              options.variants = [{"label": "macOS", "script": "..."}] for one tab per operating system (optional).
+              Use one terminal block per step of a primer, with a short prose block before it.
+            - apicall: a request the reader sends with a Send button and sees the response of. The query may use
+              any method; put a JSON body in query.body as a string. options.capture = {"variableName": "field.path"}
+              saves a field of the response into that page variable, so later steps can use {{variableName}}.
             """;
 
     static Map<String, Object> outputSchema() {
@@ -40,7 +49,8 @@ final class ViewCatalog {
                         "connectionId", str,
                         "method", Map.of("type", "string", "enum", List.of("GET", "POST", "PUT", "PATCH", "DELETE")),
                         "path", str,
-                        "params", Map.of("type", "object", "additionalProperties", str)),
+                        "params", Map.of("type", "object", "additionalProperties", str),
+                        "body", str),
                 "required", List.of("connectionId", "method", "path"));
         Map<String, Object> block = Map.of(
                 "type", "object",

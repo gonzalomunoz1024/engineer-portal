@@ -33,6 +33,8 @@ public class InvokeService {
     private final JsonMapper json;
     private final PortalProperties.Invoke limits;
     private final WebClient http;
+    private static final int MAX_CACHED = 2_000;
+
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     public InvokeService(ConnectionRepository connections, Environment env, JsonMapper json, PortalProperties props) {
@@ -85,7 +87,7 @@ public class InvokeService {
             if (hit != null && hit.expires().isAfter(Instant.now())) return Mono.just(hit.result().asCached());
         }
 
-        String secret = c.secretEnv() == null || c.secretEnv().isBlank() ? null : env.getProperty(c.secretEnv());
+        String secret = Secrets.allowed(c.secretEnv()) ? env.getProperty(c.secretEnv().trim()) : null;
         if (secret != null) {
             String header = c.authHeader() == null || c.authHeader().isBlank() ? "Authorization" : c.authHeader();
             String scheme = c.authScheme() == null ? "Bearer" : c.authScheme().trim();
@@ -114,7 +116,11 @@ public class InvokeService {
                 .doOnNext(r -> {
                     if (r.ok() && "GET".equals(method) && !ttl.isZero())
                         cache.put(key, new Cached(r, Instant.now().plus(ttl)));
-                    if (cache.size() > 2_000) cache.entrySet().removeIf(en -> en.getValue().expires().isBefore(Instant.now()));
+                    if (cache.size() > MAX_CACHED) {
+                        cache.entrySet().removeIf(en -> en.getValue().expires().isBefore(Instant.now()));
+                        // still full of live entries: start over rather than grow without bound
+                        if (cache.size() > MAX_CACHED) cache.clear();
+                    }
                 });
     }
 

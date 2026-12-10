@@ -30,9 +30,14 @@ public record PortalProperties(
 
     public record Freshness(boolean enabled, Duration interval, int reviewWarningDays) {}
 
-    public record Devin(String apiKey, String baseUrl, Integer maxAcuLimit) {
+    /** @param orgId set it to use Devin's current API (v3, service-user keys); empty uses the legacy v1 API */
+    public record Devin(String apiKey, String baseUrl, Integer maxAcuLimit, String orgId) {
         public boolean configured() {
             return apiKey != null && !apiKey.isBlank();
+        }
+
+        public boolean v3() {
+            return orgId != null && !orgId.isBlank();
         }
     }
 }

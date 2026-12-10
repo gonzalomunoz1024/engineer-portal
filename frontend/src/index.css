@@ -453,3 +453,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
 .btn:disabled { opacity: 0.5; transform: none; }
 .btn-primary { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-sm); }
 .btn-primary:hover { background: var(--color-accent); filter: brightness(1.1); }
+
+/* A row that scrolls sideways without showing a bar (chip rows). */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

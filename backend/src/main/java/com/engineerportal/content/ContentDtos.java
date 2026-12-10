@@ -37,5 +37,10 @@ public final class ContentDtos {
 
     public record NewFeedback(boolean helpful, String comment) {}
 
-    public record SearchHit(String kind, String id, String title, String subtitle, String spaceSlug, String pageSlug) {}
+    /** @param snippet the words around the match, when the match was in the page's text rather than its title */
+    public record SearchHit(String kind, String id, String title, String subtitle, String spaceSlug, String pageSlug,
+                            String snippet) {}
+
+    /** Raised after a page is deleted so other slices can drop what they keep about it. */
+    public record PageDeleted(String pageId) {}
 }

@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 import { cx } from '../../lib/cx'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'capsule' | 'warning-outline'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'capsule' | 'warning-outline' | 'danger'
 type Size = 'sm' | 'md'
 
 const VARIANT: Record<Variant, string> = {
@@ -11,6 +11,7 @@ const VARIANT: Record<Variant, string> = {
   capsule:
     'rounded-full border border-stroke-light text-secondary hover:bg-surface-secondary hover:text-primary',
   'warning-outline': 'rounded-md border border-warning font-medium text-warning hover:bg-warning-tint',
+  danger: 'rounded-md bg-critical font-medium text-white shadow-sm hover:brightness-110',
 }
 
 const SIZE: Record<Size, string> = {

@@ -45,3 +45,5 @@ portal:
     api-key: ${DEVIN_API_KEY:}
     base-url: ${DEVIN_API_URL:https://api.devin.ai}
     max-acu-limit: ${DEVIN_MAX_ACU:}
+    # Set for Devin's current API (v3, service-user keys that start with cog_). Empty = legacy v1 API.
+    org-id: ${DEVIN_ORG_ID:}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FreshnessRing } from '../components/FreshnessRing'
+import { useConfirm } from '../components/Confirm'
 import { useToast } from '../components/Toast'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -16,21 +17,14 @@ import type { Connection, InvokeResult, PageFreshness, PageSummary, Space } from
 
 type Tab = 'health' | 'spaces' | 'connections'
 
-/** Where owners keep the portal alive: page health first, then spaces and API connections. */
-export function Hub({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string) => void }) {
+/** Where owners keep the portal alive: page health first, then products and API connections. */
+export function Hub({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) || 'health'
   return (
     <main className="animate-fade-in mx-auto max-w-[1040px] px-6 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-large-title font-semibold">Hub</h1>
-          <p className="mt-1 text-subheadline text-secondary">Keep pages true, organise spaces, connect APIs.</p>
-        </div>
-        <Button variant="primary" onClick={onCompose}>
-          <Icon name="wand" size={15} /> Draft a page with Devin
-        </Button>
-      </div>
+      <h1 className="text-large-title font-semibold">Hub</h1>
+      <p className="mt-1 text-subheadline text-secondary">Keep pages true, organize products, connect APIs.</p>
       <div className="mt-8">
         <Segmented
           value={tab}
@@ -56,6 +50,7 @@ export function Hub({ onCompose, onNewPage }: { onCompose: () => void; onNewPage
 function Health() {
   const [rows, setRows] = useState<PageFreshness[] | null>(null)
   const [running, setRunning] = useState(false)
+  const [showFine, setShowFine] = useState(false)
   const toast = useToast()
   useEffect(() => {
     api.freshness().then(setRows).catch(() => setRows([]))
@@ -78,6 +73,9 @@ function Health() {
   const overdue = rows.filter((r) => r.reviewState === 'overdue').length
   const healthy = rows.filter((r) => r.issues.length === 0).length
   const lastCheck = rows.map((r) => r.checkedAt).filter(Boolean).sort().pop()
+  // what needs someone comes first; healthy pages stay out of the way until asked for
+  const attention = rows.filter((r) => r.issues.length > 0)
+  const fine = rows.filter((r) => r.issues.length === 0)
 
   return (
     <div>
@@ -97,50 +95,73 @@ function Health() {
       {rows.length === 0 ? (
         <EmptyState icon="heart-pulse" title="No published pages yet" />
       ) : (
-        <div className="divide-y divide-stroke-light rounded-xl border border-stroke-light">
-          {rows.map((r) => {
-            const bad = r.blocks.find((b) => b.status === 'BROKEN' || b.status === 'ERROR') ?? r.blocks.find((b) => b.status === 'CHANGED')
-            return (
-              <div key={r.pageId} className="flex items-start gap-4 px-5 py-4">
-                <div className="pt-0.5">
-                  <FreshnessRing score={r.score} level={r.level} size={28} />
+        <>
+          {attention.length === 0 ? (
+            <div className="flex items-center gap-3 rounded-xl bg-surface-secondary px-5 py-4 text-footnote text-secondary">
+              <Icon name="check" size={16} className="text-healthy" />
+              Nothing needs you. Every live view matches what was published.
+            </div>
+          ) : (
+            <div className="divide-y divide-stroke-light rounded-xl border border-stroke-light">
+              {attention.map((r) => <HealthRow key={r.pageId} r={r} />)}
+            </div>
+          )}
+          {fine.length > 0 && (
+            <div className="mt-6">
+              <button onClick={() => setShowFine((v) => !v)} aria-expanded={showFine}
+                className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-footnote text-secondary hover:bg-surface-secondary hover:text-primary">
+                <Icon name={showFine ? 'chevron-up' : 'chevron-down'} size={13} />
+                {showFine ? 'Hide' : 'Show'} the {fine.length} {fine.length === 1 ? 'page that needs' : 'pages that need'} nothing
+              </button>
+              {showFine && (
+                <div className="animate-fade-in mt-3 divide-y divide-stroke-light rounded-xl border border-stroke-light">
+                  {fine.map((r) => <HealthRow key={r.pageId} r={r} />)}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <Link to={`/s/${r.spaceSlug}/${r.pageSlug}`} className="truncate text-[15px] font-medium hover:underline">
-                      {r.title}
-                    </Link>
-                    <span className="text-caption text-tertiary tabular-nums">{r.score}</span>
-                  </div>
-                  {r.issues.length === 0 ? (
-                    <div className="mt-0.5 text-footnote text-tertiary">
-                      All views live and matching{r.reviewBy ? ` · review by ${formatDate(r.reviewBy)}` : ''}
-                    </div>
-                  ) : (
-                    <ul className="mt-1 space-y-0.5">
-                      {r.issues.slice(0, 3).map((i) => (
-                        <li key={i} className="text-footnote text-secondary">{i}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {bad && bad.missing.length > 0 && (
-                    <div className="mt-1.5 font-mono text-caption2 text-tertiary">no longer returned: {bad.missing.slice(0, 3).join(', ')}</div>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-3 text-footnote">
-                  {r.owner && <span className="hidden text-tertiary sm:inline">{r.owner}</span>}
-                  <Link
-                    to={`/edit/${r.pageId}${bad ? `?block=${bad.blockId}` : ''}`}
-                    className={cx('rounded-full px-3 py-1 font-medium', r.issues.length ? 'bg-accent text-white' : 'text-accent hover:bg-accent-tint')}
-                  >
-                    {r.issues.length ? 'Fix it' : 'Open'}
-                  </Link>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+              )}
+            </div>
+          )}
+        </>
       )}
+    </div>
+  )
+}
+
+/** One page's health: its ring, what is wrong in plain words, and the one button that fixes it. */
+function HealthRow({ r }: { r: PageFreshness }) {
+  const bad = r.blocks.find((b) => b.status === 'BROKEN' || b.status === 'ERROR')
+  return (
+    <div className="flex items-start gap-4 px-5 py-4">
+      <div className="pt-0.5">
+        <FreshnessRing score={r.score} level={r.level} size={28} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <Link to={`/s/${r.spaceSlug}/${r.pageSlug}`} className="truncate text-[15px] font-medium hover:underline">
+            {r.title}
+          </Link>
+          <span className="text-caption text-tertiary tabular-nums">{r.score}</span>
+        </div>
+        {r.issues.length === 0 ? (
+          <div className="mt-0.5 text-footnote text-tertiary">
+            Every view works{r.reviewBy ? ` · review by ${formatDate(r.reviewBy)}` : ''}
+          </div>
+        ) : (
+          <ul className="mt-1 space-y-0.5">
+            {r.issues.slice(0, 3).map((i) => (
+              <li key={i} className="text-footnote text-secondary">{i}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-3 text-footnote">
+        {r.owner && <span className="hidden text-tertiary sm:inline">{r.owner}</span>}
+        <Link
+          to={`/edit/${r.pageId}${bad ? `?block=${bad.blockId}` : ''}`}
+          className={cx('rounded-full px-3 py-1 font-medium text-accent', r.issues.length ? 'bg-accent-tint hover:brightness-95' : 'hover:bg-accent-tint')}
+        >
+          {r.issues.length ? 'Fix it' : 'Open'}
+        </Link>
+      </div>
     </div>
   )
 }
@@ -163,6 +184,7 @@ function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
   const [editing, setEditing] = useState<Partial<Space> | null>(null)
   const navigate = useNavigate()
   const toast = useToast()
+  const confirm = useConfirm()
   const load = useCallback(() => {
     api.spaces().then(setSpaces)
     api.allPages().then(setPages)
@@ -171,7 +193,7 @@ function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
 
   const newPage = (spaceId: string) => onNewPage(spaceId)
   const removePage = async (p: PageSummary) => {
-    if (!window.confirm(`Delete "${p.title}"? Readers lose it at once.`)) return
+    if (!(await confirm({ title: `Delete “${p.title}”?`, message: 'Readers lose it at once, along with its history.', action: 'Delete page' }))) return
     await api.deletePage(p.id)
     toast({ text: 'Page deleted', tone: 'ok' })
     load()
@@ -219,7 +241,7 @@ function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
                     ) : null}
                     <span className="w-20 text-right text-tertiary tabular-nums">{p.views} views</span>
                     <Link to={`/edit/${p.id}`} className="font-medium text-accent hover:underline">Edit</Link>
-                    <button onClick={() => removePage(p)} className="text-tertiary opacity-0 transition hover:text-critical group-hover:opacity-100" aria-label="Delete page">
+                    <button onClick={() => removePage(p)} className="text-tertiary transition hover:text-critical focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100" aria-label="Delete page">
                       <Icon name="trash" size={15} />
                     </button>
                   </li>
@@ -241,6 +263,7 @@ function Spaces({ onNewPage }: { onNewPage: (spaceId?: string) => void }) {
 function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages: PageSummary[]; onSaved: () => void }) {
   const close = useOverlayClose()
   const toast = useToast()
+  const confirm = useConfirm()
   const [s, setS] = useState<Partial<Space>>(initial)
   const set = (k: keyof Space, v: unknown) => setS((x) => ({ ...x, [k]: v }))
   const save = async () => {
@@ -254,7 +277,7 @@ function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages
     }
   }
   const remove = async () => {
-    if (!s.id || !window.confirm(`Delete the product "${s.name}" and all its pages?`)) return
+    if (!s.id || !(await confirm({ title: `Delete ${s.name}?`, message: 'The product and every page in it are removed for all readers.', action: 'Delete product' }))) return
     await api.deleteSpace(s.id)
     onSaved()
     close()
@@ -346,6 +369,7 @@ function Connections() {
 function ConnectionForm({ initial, onSaved }: { initial: Partial<Connection>; onSaved: () => void }) {
   const close = useOverlayClose()
   const toast = useToast()
+  const confirm = useConfirm()
   const [c, setC] = useState<Partial<Connection>>(initial)
   const [headers, setHeaders] = useState(Object.entries(initial.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n'))
   const [test, setTest] = useState<InvokeResult | null>(null)
@@ -371,7 +395,7 @@ function ConnectionForm({ initial, onSaved }: { initial: Partial<Connection>; on
     if (saved) setTest(await api.testConnection(saved.id))
   }
   const remove = async () => {
-    if (!c.id || !window.confirm(`Delete "${c.name}"? Pages that use it will stop loading.`)) return
+    if (!c.id || !(await confirm({ title: `Delete ${c.name}?`, message: 'Live views that read from it will stop loading.', action: 'Delete connection' }))) return
     await api.deleteConnection(c.id)
     onSaved()
     close()

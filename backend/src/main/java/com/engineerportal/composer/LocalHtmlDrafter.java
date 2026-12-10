@@ -34,14 +34,23 @@ final class LocalHtmlDrafter {
                 .filter(o -> o.params() == null || o.params().stream().noneMatch(p -> p.required()))
                 .filter(o -> !o.path().contains("openapi"))
                 .max(Comparator.comparingInt((Operation o) -> score(words, o)).thenComparing(o -> -o.path().length()))
-                .filter(o -> score(words, o) > 0)
+                .filter(o -> score(words, o) >= ENOUGH)
                 .orElse(null);
     }
 
+    /** One shared word in an operation's description is a coincidence, not a match. */
+    private static final int ENOUGH = 2;
+
+    /** A word in the path names the thing itself and counts most; the summary and tag count once each. */
     private static int score(Set<String> words, Operation o) {
-        Set<String> mine = words(o.path() + " " + (o.summary() == null ? "" : o.summary()) + " " + (o.tag() == null ? "" : o.tag()));
+        Set<String> path = words(o.path());
+        Set<String> about = words((o.summary() == null ? "" : o.summary()) + " " + (o.tag() == null ? "" : o.tag()));
+        about.removeAll(path);
         int s = 0;
-        for (String w : words) for (String m : mine) if (m.startsWith(w) || w.startsWith(m)) s += m.equals(w) ? 3 : 2;
+        for (String w : words) {
+            for (String m : path) if (m.startsWith(w) || w.startsWith(m)) s += m.equals(w) ? 3 : 2;
+            for (String m : about) if (m.equals(w)) s += 1;
+        }
         return s;
     }
 

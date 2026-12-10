@@ -25,7 +25,9 @@ interface Props {
 
 /** One block as readers see it: the view, plus a quiet line that says it is live and where it came from. */
 export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
-  const data = useBlockData(block.type === 'apicall' ? { ...block, query: undefined } : block, vars, bare)
+  // a reader runs the published block by id and stays current; the editor runs the draft request as written
+  const data = useBlockData(block.type === 'apicall' ? { ...block, query: undefined } : block, vars,
+    { fresh: bare, pageId: bare ? undefined : pageId, auto: !bare && !!pageId })
   const now = useNow()
   const [open, setOpen] = useState(false)
   // a "Try it" call has a request but only runs when the reader presses Send
@@ -35,7 +37,7 @@ export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
     return (
       <section>
         {block.title && <BlockTitle title={fill(block.title, vars)} />}
-        <ViewRenderer block={block} data={undefined} vars={vars} onVars={onVars} />
+        <ViewRenderer block={block} data={undefined} vars={vars} onVars={onVars} pageId={bare ? undefined : pageId} />
       </section>
     )
   }
@@ -49,9 +51,7 @@ export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
       {check?.status === 'BROKEN' && !bare && (
         <div className="mb-3 flex items-start gap-2 rounded-md bg-warning-tint px-3 py-2 text-footnote text-warning">
           <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
-          <span>
-            This view may be out of date. {check.message}. The owner has been flagged.
-          </span>
+          <span>This view may be out of date. {check.message}.</span>
         </div>
       )}
 
@@ -68,9 +68,7 @@ export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
           </button>
         </div>
       ) : (
-        <div className={cx('transition-opacity duration-300', data.status === 'loading' && 'opacity-60')}>
-          <ViewRenderer block={block} data={data.output} vars={vars} />
-        </div>
+        <ViewRenderer block={block} data={data.output} vars={vars} />
       )}
 
       {!bare && (
@@ -81,19 +79,26 @@ export function LiveBlock({ block, vars, check, pageId, bare, onVars }: Props) {
             aria-expanded={open}
           >
             <span
-              className={cx('h-1.5 w-1.5 rounded-full', data.status === 'loading' && 'animate-pulse-subtle')}
+              className={cx('h-1.5 w-1.5 rounded-full', (data.status === 'loading' || data.refreshing) && 'animate-pulse-subtle')}
               style={{ background: data.status === 'error' ? 'var(--color-critical)' : 'var(--color-healthy)' }}
             />
             Live
             {data.result && (
               <>
                 <span>·</span>
-                <span>updated {timeAgo(data.result.fetchedAt, now)}</span>
-                <span>·</span>
-                <span>{data.result.connectionName}</span>
+                <span>{timeAgo(data.result.fetchedAt, now)}</span>
               </>
             )}
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={12} />
+            {/* where it came from stays out of the way until someone looks for it */}
+            <span className={cx('inline-flex items-center gap-1.5 transition-opacity', !open && 'opacity-0 group-hover/block:opacity-100 group-focus-within/block:opacity-100')}>
+              {data.result && (
+                <>
+                  <span>·</span>
+                  <span>{data.result.connectionName}</span>
+                </>
+              )}
+              <Icon name={open ? 'chevron-up' : 'chevron-down'} size={12} />
+            </span>
           </button>
           <button
             className="ml-auto hidden rounded-full p-1 hover:bg-surface-secondary hover:text-secondary group-hover/block:inline-flex"

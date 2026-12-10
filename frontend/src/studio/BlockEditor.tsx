@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, useEffect } from 'react'
 import { Icon } from '../components/ui/Icons'
 import { Segmented } from '../components/ui/Segmented'
 import { suggest } from '../lib/data'
@@ -33,6 +33,19 @@ export function BlockEditor({
 }) {
   const run = useStudioRun(block, testVars)
   const [activeSlot, setActiveSlot] = useState<string>()
+
+  // ⌘↵ or Ctrl↵ runs the request from anywhere in the Studio
+  const runNow = run.run
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault()
+        runNow()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [runNow])
   const suggestions = useMemo(() => (run.output === undefined ? [] : suggest(run.output)), [run.output])
   const isText = block.type === 'prose' || block.type === 'callout'
   const usesData = !!block.query

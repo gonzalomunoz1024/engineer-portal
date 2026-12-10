@@ -11,7 +11,11 @@ export interface Insert {
   make: () => Omit<Block, 'id'>
   /** asks for an image first */
   image?: boolean
+  /** an empty text block that opens already formatted, so the first keystroke lands in a list */
+  startAs?: StartAs
 }
+
+export type StartAs = 'orderedList' | 'bulletList' | 'divider'
 
 const live = (type: ViewType, label: string, hint: string, icon: IconName): Insert => ({
   key: type,
@@ -26,14 +30,14 @@ const live = (type: ViewType, label: string, hint: string, icon: IconName): Inse
 export const INSERTS: Insert[] = [
   { key: 'text', label: 'Text', hint: 'Paragraphs, links and formatting', icon: 'doc', group: 'write', make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'heading', label: 'Heading', hint: 'Start a new section', icon: 'heading', group: 'write', make: () => ({ type: 'prose', markdown: '## ' }) },
-  { key: 'steps', label: 'Numbered steps', hint: 'A how-to, one step per line', icon: 'list-ordered', group: 'write', make: () => ({ type: 'prose', markdown: '1. ' }) },
-  { key: 'list', label: 'Bulleted list', hint: 'Points in any order', icon: 'list', group: 'write', make: () => ({ type: 'prose', markdown: '- ' }) },
+  { key: 'steps', label: 'Numbered steps', hint: 'A how-to, one step per line', icon: 'list-ordered', group: 'write', startAs: 'orderedList', make: () => ({ type: 'prose', markdown: '' }) },
+  { key: 'list', label: 'Bulleted list', hint: 'Points in any order', icon: 'list', group: 'write', startAs: 'bulletList', make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
   { key: 'html', label: 'HTML', hint: 'A page or widget from an AI agent', icon: 'layers', group: 'write', make: () => ({ type: 'html', markdown: '' }) },
   { key: 'terminal', label: 'Terminal commands', hint: 'Commands readers copy and run, step by step', icon: 'command', group: 'write',
     make: () => ({ type: 'terminal', markdown: '# What this command does\n', options: {} }) },
-  { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', make: () => ({ type: 'prose', markdown: '---' }) },
+  { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', startAs: 'divider', make: () => ({ type: 'prose', markdown: '' }) },
   live('table', 'Table', 'Rows from an API, always current', 'grid'),
   live('status', 'Status grid', 'Green, amber and red at a glance', 'heart-pulse'),
   live('stat', 'Number', 'One big live number', 'gauge'),

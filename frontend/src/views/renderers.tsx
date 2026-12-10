@@ -26,13 +26,15 @@ interface ViewProps {
   vars: Record<string, string>
   /** lets a "Try it" call fill reader inputs for the next steps */
   onVars?: (v: Record<string, string>) => void
+  /** set on a published page, where requests run by block id */
+  pageId?: string
 }
 
 const bind = (b: Block, slot: string) => b.options?.bind?.[slot]
 const opt = <T,>(b: Block, key: string, fallback: T): T => (b.options?.[key] as T | undefined) ?? fallback
 
 /** Draws one block with its (already transformed) data. Unknown types fall back to JSON. */
-export function ViewRenderer({ block, data, vars, onVars }: ViewProps) {
+export function ViewRenderer({ block, data, vars, onVars, pageId }: ViewProps) {
   switch (block.type) {
     case 'prose':
       return <Prose md={block.markdown ?? ''} data={data} vars={vars} />
@@ -57,9 +59,9 @@ export function ViewRenderer({ block, data, vars, onVars }: ViewProps) {
     case 'terminal':
       return <Terminal block={block} vars={vars} />
     case 'apicall':
-      return <ApiCall block={block} vars={vars} onVars={onVars} />
+      return <ApiCall block={block} vars={vars} onVars={onVars} pageId={pageId} />
     case 'html':
-      return block.markdown?.trim() ? <HtmlFrame html={block.markdown} vars={vars} title={block.title} /> : null
+      return block.markdown?.trim() ? <HtmlFrame html={block.markdown} vars={vars} title={block.title} pageId={pageId} /> : null
     default:
       return <JsonTree value={data} className="rounded-lg bg-surface-secondary p-4" />
   }

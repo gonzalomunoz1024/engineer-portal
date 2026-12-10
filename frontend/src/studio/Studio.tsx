@@ -42,7 +42,9 @@ export function Studio() {
     api.page(pageId).then((p) => {
       setPage(p)
       setContent(p.draft)
-      setMeta({ section: p.section, owner: p.owner, reviewBy: p.reviewBy, slug: p.slug, order: p.order })
+      // the address is left out on purpose: it is only sent once the author changes it, so until
+      // then the server keeps it in step with the title
+      setMeta({ section: p.section, owner: p.owner, reviewBy: p.reviewBy, order: p.order })
       setTestVars(Object.fromEntries(p.draft.variables.map((v) => [v.name, v.defaultValue ?? ''])))
       document.title = `${p.draft.title} · Studio`
     }).catch(() => setMissing(true))
@@ -216,7 +218,7 @@ export function Studio() {
         <main className="min-w-0 flex-1 overflow-hidden p-6">
           {selected === 'page' || !current ? (
             <div className="h-full overflow-y-auto">
-              <PageSettings content={content} meta={meta} onContent={setContent} onMeta={setMeta}
+              <PageSettings content={content} meta={meta} saved={page} hint="Select a block on the left to edit it, or add one." onContent={setContent} onMeta={setMeta}
                 versions={() => api.versions(pageId)} freshness={fresh} onSelectBlock={select} />
             </div>
           ) : (

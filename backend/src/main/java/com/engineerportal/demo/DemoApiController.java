@@ -115,13 +115,13 @@ public class DemoApiController {
 
     @GetMapping("/platform/health")
     public Map<String, Object> health() {
-        return Map.of("checkedAt", "2026-12-04T18:00:00Z", "components", List.of(
+        return Map.of("checkedAt", "2026-12-04T18:00:00Z", "components", java.util.stream.Stream.of(
                 component("Studio", "healthy", 42, 99.98),
                 component("Orchestrator", "healthy", 118, 99.95),
                 component("Guardrails orchestrator", "degraded", 640, 99.71),
                 component("Registry", "healthy", 37, 99.99),
                 component("OPA", "healthy", 9, 99.99),
-                component("MongoDB", "healthy", 4, 99.995)));
+                component("MongoDB", "healthy", 4, 99.995)).map(this::drifted).toList());
     }
 
     @GetMapping("/releases")
@@ -190,8 +190,19 @@ public class DemoApiController {
         for (int i = 0; i < 20; i++) {
             String t = TEAMS.get(i % TEAMS.size());
             if (team != null && !team.isBlank() && !team.equals(t)) continue;
-            out.add(request(i));
+            out.add(drifted(request(i)));
         }
+        return out;
+    }
+
+    /**
+     * What an API team's "small rename" looks like to a page: while drift is on, {@code status}
+     * becomes {@code state} in the lists the sample pages bind to. The freshness guardian should notice.
+     */
+    private Map<String, Object> drifted(Map<String, Object> item) {
+        if (!drift.get() || !item.containsKey("status")) return item;
+        Map<String, Object> out = new LinkedHashMap<>();
+        item.forEach((k, v) -> out.put("status".equals(k) ? "state" : k, v));
         return out;
     }
 

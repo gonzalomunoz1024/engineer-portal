@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import type { ThemeMode } from '../hooks/useTheme'
 import { cx } from '../lib/cx'
+import { searchShortcut } from '../lib/platform'
 import { ThemeToggle } from './ThemeToggle'
 import { Icon } from './ui/Icons'
 
@@ -23,11 +24,10 @@ export function AppHeader({
   mode: ThemeMode
   onCycleTheme: () => void
 }) {
-  const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform)
   return (
     <header className="material-panel sticky top-0 z-40 !rounded-none !shadow-none [box-shadow:0_1px_0_var(--color-border-light)!important]">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-5">
-        <Link to="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-2 px-4 sm:gap-4 sm:px-5">
+        <Link to="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight whitespace-nowrap">
           <Logo />
           Engineering Portal
         </Link>
@@ -38,7 +38,11 @@ export function AppHeader({
         >
           <Icon name="search" size={15} />
           <span className="flex-1 text-left">Search</span>
-          <kbd className="font-sans text-caption2">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          <kbd className="font-sans text-caption2">{searchShortcut()}</kbd>
+        </button>
+        {/* on a phone the field becomes a button: search is never more than one tap away */}
+        <button onClick={onSearch} aria-label="Search" className="rounded-full p-2 text-secondary hover:bg-surface-secondary hover:text-primary sm:hidden">
+          <Icon name="search" size={18} />
         </button>
         <NavLink
           to="/hub"

@@ -129,7 +129,14 @@ function useTheme() {
   return dark
 }
 
-export function HtmlFrame({ html, vars, title, minHeight = 80 }: { html: string; vars: Record<string, string>; title?: string; minHeight?: number }) {
+export function HtmlFrame({ html, vars, title, minHeight = 80, pageId }: {
+  html: string
+  vars: Record<string, string>
+  title?: string
+  minHeight?: number
+  /** set on a published page: reads then go through the page's own read-only endpoint */
+  pageId?: string
+}) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(minHeight)
   const dark = useTheme()
@@ -147,7 +154,9 @@ export function HtmlFrame({ html, vars, title, minHeight = 80 }: { html: string;
         const reply = (r: { ok: boolean; body?: unknown; error?: string }) => frame.postMessage({ portal: 'data', id: m.id, ...r }, '*')
         try {
           const params = Object.fromEntries(Object.entries(m.params ?? {}).map(([k, v]) => [k, String(v)]))
-          const r = await api.invoke({ connectionId: m.connection ?? '', method: 'GET', path: m.path ?? '', params }, vars)
+          const r = pageId
+            ? await api.pageGet(pageId, m.connection ?? '', m.path ?? '', params, vars)
+            : await api.invoke({ connectionId: m.connection ?? '', method: 'GET', path: m.path ?? '', params }, vars)
           reply(r.ok ? { ok: true, body: r.body } : { ok: false, error: r.error || `The API answered ${r.status}` })
         } catch (err) {
           reply({ ok: false, error: (err as Error).message })
@@ -157,7 +166,7 @@ export function HtmlFrame({ html, vars, title, minHeight = 80 }: { html: string;
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [varsKey, minHeight])
+  }, [varsKey, minHeight, pageId])
 
   return (
     <iframe

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { searchShortcut } from '../lib/platform'
 import { Link, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 import { Modal } from '../components/ui/Overlay'
@@ -40,10 +41,10 @@ export function Home({ onSearch }: { onSearch: () => void }) {
       <div aria-hidden className="ambient-blob ambient-blob-2" />
       <div aria-hidden className="ambient-blob ambient-blob-3" />
 
-      <main className="relative mx-auto max-w-5xl px-6 pt-20 pb-24">
+      <main className="relative mx-auto max-w-5xl px-5 pt-12 pb-24 sm:px-6 sm:pt-20">
         <div className="text-center">
-          <h1 className="animate-fade-in text-[56px] leading-[1.05] font-semibold tracking-[-0.035em]">Engineering Portal</h1>
-          <p className="animate-fade-in mx-auto mt-4 max-w-xl text-title3 text-secondary" style={reveal(1)}>
+          <h1 className="animate-fade-in text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] sm:text-[56px]">Engineering Portal</h1>
+          <p className="animate-fade-in mx-auto mt-4 max-w-xl text-body text-secondary sm:text-title3" style={reveal(1)}>
             Every product's documentation in one place, built on live data.
           </p>
           <button
@@ -53,17 +54,18 @@ export function Home({ onSearch }: { onSearch: () => void }) {
           >
             <Icon name="search" size={18} />
             <span className="flex-1">Search all docs</span>
-            <kbd className="rounded-md bg-surface-secondary px-2 py-0.5 text-caption text-tertiary">Ctrl K</kbd>
+            <kbd className="hidden rounded-md bg-surface-secondary px-2 py-0.5 font-sans text-caption text-tertiary sm:block">{searchShortcut()}</kbd>
           </button>
         </div>
 
         {error && <p className="mt-16 text-center text-footnote text-critical">{error}</p>}
 
-        <section className="mt-16">
+        <section className="mt-12 sm:mt-16">
           <div className="flex items-end justify-between gap-4">
             <h2 className="text-title2 font-semibold tracking-tight">Products</h2>
-            <button onClick={() => setAdding(true)} className="btn btn-primary">
-              <Icon name="plus" size={15} /> Add your product
+            {/* quiet on purpose: this screen is for finding things; the card at the end of the grid says the same */}
+            <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-footnote font-medium text-accent hover:bg-accent-tint">
+              <Icon name="plus" size={14} /> Add a product
             </button>
           </div>
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

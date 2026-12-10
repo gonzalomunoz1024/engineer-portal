@@ -4,9 +4,10 @@ import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon, type IconName } from '../components/ui/Icons'
 import { cx } from '../lib/cx'
+import type { StartAs } from './inserts'
 import { isImage, uploadImage } from './uploads'
 
 /**
@@ -19,6 +20,7 @@ export function RichText({
   onChange,
   placeholder = 'Write something…',
   autoFocus,
+  startAs,
   onError,
   className,
 }: {
@@ -26,6 +28,8 @@ export function RichText({
   onChange: (md: string) => void
   placeholder?: string
   autoFocus?: boolean
+  /** a new, empty block that should open as a list or a divider */
+  startAs?: StartAs
   onError?: (message: string) => void
   className?: string
 }) {
@@ -91,6 +95,24 @@ export function RichText({
     editor.commands.setContent(markdown, { contentType: 'markdown', emitUpdate: false })
   }, [editor, markdown])
 
+  // A block added as "Numbered steps" opens as a list, ready for the first step. It waits one tick,
+  // so the editor that is formatted is the one that stays (a development remount would otherwise
+  // rebuild it from "1. ", which is no list yet).
+  const started = useRef(false)
+  useEffect(() => {
+    if (!editor || !startAs || started.current) return
+    const t = setTimeout(() => {
+      const ed = editorRef.current
+      if (!ed || ed.isDestroyed || started.current) return
+      started.current = true
+      const chain = ed.chain().focus()
+      if (startAs === 'orderedList') chain.toggleOrderedList().run()
+      else if (startAs === 'bulletList') chain.toggleBulletList().run()
+      else chain.setHorizontalRule().run()
+    }, 0)
+    return () => clearTimeout(t)
+  }, [editor, startAs])
+
   if (!editor) return null
   return (
     <>
@@ -105,17 +127,59 @@ export function RichText({
 function FormatBar({ editor }: { editor: Editor }) {
   // Re-render on every selection change so the active states are current.
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber })
+  // the link field replaces the buttons in place, so the selection never leaves the eye
+  const [link, setLink] = useState<string | null>(null)
+
+  const applyLink = () => {
+    const typed = (link ?? '').trim()
+    setLink(null)
+    if (!typed) return void editor.chain().focus().run()
+    // "docs.example.com" is a link too; a path or an anchor is left as typed
+    const href = /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(typed) ? typed : `https://${typed}`
+    editor.chain().focus().extendMarkRange('link').setLink({ href }).run()
+  }
+
+  if (link !== null) {
+    return (
+      <div className="material-panel flex items-center gap-1 rounded-full py-1 pr-1 pl-3.5 shadow-lg">
+        <Icon name="link" size={14} className="text-tertiary" />
+        <input
+          autoFocus
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              applyLink()
+            } else if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              setLink(null)
+              editor.chain().focus().run()
+            }
+          }}
+          placeholder="Paste or type a link"
+          aria-label="Link address"
+          className="no-focus-ring w-56 bg-transparent py-1 text-footnote outline-none placeholder:text-tertiary"
+        />
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={applyLink} aria-label="Add link"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-white">
+          <Icon name="check" size={15} />
+        </button>
+      </div>
+    )
+  }
+
   const items: { icon: IconName; label: string; active: boolean; run: () => void }[] = [
     { icon: 'bold', label: 'Bold', active: editor.isActive('bold'), run: () => editor.chain().focus().toggleBold().run() },
     { icon: 'italic', label: 'Italic', active: editor.isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
     {
       icon: 'link',
-      label: 'Link',
+      label: editor.isActive('link') ? 'Remove link' : 'Link',
       active: editor.isActive('link'),
       run: () => {
         if (editor.isActive('link')) return editor.chain().focus().unsetLink().run()
-        const url = window.prompt('Link to', 'https://')
-        if (url && url !== 'https://') editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+        setLink('')
       },
     },
     { icon: 'heading', label: 'Heading', active: editor.isActive('heading', { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },

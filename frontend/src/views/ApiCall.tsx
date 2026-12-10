@@ -11,14 +11,15 @@ import { fill } from './Terminal'
  * "Try it": one API call a reader sends on purpose, step by step through a primer.
  *
  * block.query is the request (any method; {{inputs}} fill in path, params and body). The call goes
- * through the portal's invoke proxy, so credentials stay on the server. Nothing runs until the
+ * through the portal's proxy, so credentials stay on the server, and a reader can only send the
+ * request the author published. Nothing runs until the
  * reader presses Send, and the freshness guardian never sends these.
  *
  * options.capture { inputName: "field.path" } copies values from the response into the page's
  *                 reader inputs, so the next step can use them (send a request, then watch it).
  * options.env     the environment variable readers' own scripts use for the base URL (for curl)
  */
-export function ApiCall({ block, vars, onVars }: { block: Block; vars: Record<string, string>; onVars?: (v: Record<string, string>) => void }) {
+export function ApiCall({ block, vars, onVars, pageId }: { block: Block; vars: Record<string, string>; onVars?: (v: Record<string, string>) => void; pageId?: string }) {
   const q = block.query
   const [result, setResult] = useState<InvokeResult>()
   const [busy, setBusy] = useState(false)
@@ -50,7 +51,8 @@ export function ApiCall({ block, vars, onVars }: { block: Block; vars: Record<st
           parsed = body
         }
       }
-      const r = await api.invoke({ ...q, method, body: parsed }, vars, true)
+      // on a published page the server sends the saved request; while authoring, the one on screen
+      const r = pageId ? await api.runBlock(pageId, block.id, vars, true) : await api.invoke({ ...q, method, body: parsed }, vars, true)
       setResult(r)
       if (r.ok && Object.keys(capture).length) {
         const got: Record<string, string> = {}

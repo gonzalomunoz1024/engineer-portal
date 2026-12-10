@@ -18,7 +18,7 @@ import { PublishButton } from '../studio/Studio'
 import type { Block, Connection, Page, PageContent, PageFreshness, Space } from '../types'
 import { VIEW } from '../views/catalog'
 import { Inserter } from './Inserter'
-import { isText, type Insert } from './inserts'
+import { isText, type Insert, type StartAs } from './inserts'
 import { HtmlFrame } from '../views/HtmlFrame'
 import { BlockPanel } from './LivePanel'
 import { RichText } from './RichText'
@@ -48,6 +48,7 @@ export function Editor() {
   const [save, setSave] = useState<SaveState>('saved')
   const [settings, setSettings] = useState(false)
   const [focusId, setFocusId] = useState<string>()
+  const [startAs, setStartAs] = useState<{ id: string; as: StartAs }>()
   const selected = params.get('block') ?? undefined
   const select = useCallback((id?: string) => setParams(id ? { block: id } : {}, { replace: true }), [setParams])
 
@@ -55,7 +56,9 @@ export function Editor() {
     api.page(pageId).then((p) => {
       setPage(p)
       setContent(p.draft)
-      setMeta({ section: p.section, owner: p.owner, reviewBy: p.reviewBy, slug: p.slug, order: p.order })
+      // the address is left out on purpose: it is only sent once the author changes it, so until
+      // then the server keeps it in step with the title
+      setMeta({ section: p.section, owner: p.owner, reviewBy: p.reviewBy, order: p.order })
       document.title = `${p.draft.title || 'Untitled page'} · Editing`
     }).catch(() => setMissing(true))
     api.spaces().then(setSpaces)
@@ -124,6 +127,8 @@ export function Editor() {
       try {
         const url = await uploadImage(file)
         insertAt(index, { id: newId(), ...base, markdown: `![${file.name.replace(/\.[^.]+$/, '')}](${url})` })
+        // an image has no settings, so the panel of whatever was selected before steps aside
+        select(undefined)
       } catch (e) {
         toast({ text: (e as Error).message, tone: 'error' })
       }
@@ -136,6 +141,7 @@ export function Editor() {
     if (b.query || b.type === 'callout' || b.type === 'html') select(b.id)
     else select(undefined)
     setFocusId(b.id)
+    setStartAs(ins.startAs ? { id: b.id, as: ins.startAs } : undefined)
   }
 
   const remove = (id: string) => {
@@ -254,6 +260,7 @@ export function Editor() {
                         vars={vars}
                         selected={selected === b.id}
                         autoFocus={focusId === b.id}
+                        startAs={startAs?.id === b.id ? startAs.as : undefined}
                         onSelect={() => select(b.id)}
                         onChange={updateBlock}
                         onDelete={() => remove(b.id)}
@@ -295,7 +302,7 @@ export function Editor() {
             <button onClick={() => setSettings(false)} className="rounded-full p-1 text-tertiary hover:bg-surface-secondary" aria-label="Close"><Icon name="close" size={16} /></button>
           </div>
           <div className="flex-1 overflow-y-auto p-6">
-            <PageSettings content={content} meta={meta} onContent={setContent} onMeta={setMeta}
+            <PageSettings content={content} meta={meta} saved={page} onContent={setContent} onMeta={setMeta}
               versions={() => api.versions(pageId)} freshness={fresh} onSelectBlock={(id) => { setSettings(false); select(id) }} />
           </div>
         </Drawer>
@@ -304,11 +311,12 @@ export function Editor() {
   )
 }
 
-function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onDelete, onDuplicate, onTools, onError }: {
+function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onChange, onDelete, onDuplicate, onTools, onError }: {
   block: Block
   vars: Record<string, string>
   selected: boolean
   autoFocus: boolean
+  startAs?: StartAs
   onSelect: () => void
   onChange: (b: Block) => void
   onDelete: () => void
@@ -357,7 +365,7 @@ function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onD
           <CalloutEditor block={block} onChange={onChange} onSelect={onSelect} selected={selected} autoFocus={autoFocus} onError={onError} />
         ) : (
           <div className="py-1">
-            <RichText markdown={block.markdown ?? ''} onChange={(markdown) => onChange({ ...block, markdown })} autoFocus={autoFocus} onError={onError}
+            <RichText markdown={block.markdown ?? ''} onChange={(markdown) => onChange({ ...block, markdown })} autoFocus={autoFocus} startAs={startAs} onError={onError}
               placeholder="Write something, or press + for images, steps and live data" />
           </div>
         )

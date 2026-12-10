@@ -12,8 +12,10 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 /**
- * Devin API v1: POST /v1/sessions starts a session, GET /v1/sessions/{id} reads its status and
- * structured output. Auth is a bearer API key (portal.devin.api-key, usually from DEVIN_API_KEY).
+ * The Devin API. With an organization id (portal.devin.org-id) it speaks the current v3 API:
+ * POST /v3/organizations/{org}/sessions and GET /v3/organizations/{org}/sessions/{id}, with a
+ * service-user key. Without one it speaks the legacy v1 API (POST /v1/sessions, GET /v1/sessions/{id}).
+ * Both take a JSON Schema for the structured output and return it on the session.
  */
 @Component
 public class DevinApiAdapter implements DevinPort {
@@ -40,16 +42,39 @@ public class DevinApiAdapter implements DevinPort {
         body.put("structured_output_schema", outputSchema);
         body.put("tags", List.of("engineer-portal", "page-composer"));
         if (settings.maxAcuLimit() != null) body.put("max_acu_limit", settings.maxAcuLimit());
-        return http.post().uri("/v1/sessions").contentType(MediaType.APPLICATION_JSON).bodyValue(body)
+        var request = settings.v3()
+                ? http.post().uri("/v3/organizations/{org}/sessions", settings.orgId())
+                : http.post().uri("/v1/sessions");
+        return request.contentType(MediaType.APPLICATION_JSON).bodyValue(body)
                 .retrieve().bodyToMono(MAP)
                 .map(r -> new Session(String.valueOf(r.get("session_id")), (String) r.get("url")));
     }
 
     @Override
     public Mono<SessionState> state(String sessionId) {
+        if (settings.v3())
+            return http.get().uri("/v3/organizations/{org}/sessions/{id}", settings.orgId(), sessionId)
+                    .retrieve().bodyToMono(MAP)
+                    .map(r -> new SessionState(v3Status(str(r.get("status")), str(r.get("status_detail"))),
+                            r.get("structured_output")));
         return http.get().uri("/v1/sessions/{id}", sessionId).retrieve().bodyToMono(MAP)
                 .map(r -> new SessionState(
                         r.get("status_enum") != null ? String.valueOf(r.get("status_enum")) : String.valueOf(r.get("status")),
                         r.get("structured_output")));
+    }
+
+    /** v3 reports a status plus a detail; the composer only needs working, finished, blocked or expired. */
+    static String v3Status(String status, String detail) {
+        if ("error".equals(status)) return "expired";
+        if ("finished".equals(detail) || "exit".equals(status) || "suspended".equals(status)) {
+            return detail == null || "finished".equals(detail) || "inactivity".equals(detail) || "user_request".equals(detail)
+                    ? "finished" : "expired";
+        }
+        if ("waiting_for_user".equals(detail) || "waiting_for_approval".equals(detail)) return "blocked";
+        return "working";
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : String.valueOf(o);
     }
 }

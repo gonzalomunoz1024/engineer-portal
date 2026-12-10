@@ -79,6 +79,13 @@ public class FreshnessService {
                 .subscribe(f -> { }, e -> log.warn("Baseline for {} failed: {}", event.pageId(), e.toString()));
     }
 
+    /** A deleted page takes its checks with it. */
+    @EventListener
+    public void onDeleted(com.engineerportal.content.ContentDtos.PageDeleted event) {
+        checks.deleteByPageId(event.pageId())
+                .subscribe(v -> { }, e -> log.warn("Could not drop checks for {}: {}", event.pageId(), e.toString()));
+    }
+
     public Flux<PageFreshness> checkAll() {
         return pages.findAll().filter(Page::isPublished).concatMap(this::checkPage)
                 .sort(Comparator.comparingInt(PageFreshness::score));
@@ -123,7 +130,9 @@ public class FreshnessService {
     private Mono<BlockCheck> checkBlock(Page page, Block b, Map<String, String> vars, BlockCheck prev) {
         return invoke.invoke(InvokeRequest.of(b.query(), vars, true)).map(r -> {
             Instant now = Instant.now();
-            String title = b.title() == null ? b.type() : b.title();
+            // the title as readers see it, with the page's inputs filled in
+            String title = b.title() == null || b.title().isBlank() ? b.type()
+                    : com.engineerportal.common.Templates.render(b.title(), vars);
             List<String> baseline = prev == null ? null : prev.baseline();
             Instant baselineAt = prev == null ? null : prev.baselineAt();
             if (!r.ok()) {
@@ -170,14 +179,16 @@ public class FreshnessService {
                     for (String f : boundFields(b)) if (!Shape.has(output, f)) broken.add(f);
                     if (!broken.isEmpty()) {
                         status = "BROKEN";
-                        message = (broken.size() == 1 ? "Field " + broken.get(0) + " is" : broken.size() + " fields are")
-                                + " no longer in the data";
+                        message = "The API no longer returns " + (broken.size() == 1
+                                ? friendly(broken.get(0)) + ", which this view shows"
+                                : broken.size() + " fields this view shows (" + String.join(", ", broken) + ")");
                     } else if (!gone.isEmpty() || !changed.isEmpty()) {
                         status = "CHANGED";
                         message = gone.isEmpty()
-                                ? "Some field types changed, but this view still renders"
-                                : "The API dropped " + friendly(gone.get(0)) + (gone.size() > 1 ? " and " + (gone.size() - 1) + " more" : "")
-                                        + ", but this view still renders";
+                                ? "Some values changed type, but this view still works"
+                                : "The API no longer returns " + friendly(gone.get(0))
+                                        + (gone.size() > 1 ? " and " + (gone.size() - 1) + " more" : "")
+                                        + ". This view does not use " + (gone.size() > 1 ? "them" : "it") + ", so it still works";
                     }
                 }
             }
@@ -223,11 +234,8 @@ public class FreshnessService {
         double blocks = 1.0;
         if (!current.isEmpty()) {
             double sum = 0;
-            for (BlockCheck c : current) sum += switch (c.status()) {
-                case "OK" -> 1.0;
-                case "CHANGED" -> 0.75;
-                default -> 0.0;
-            };
+            // a view that still shows the right thing is a working view, whatever changed around it
+            for (BlockCheck c : current) sum += needsNothing(c) ? 1.0 : 0.0;
             blocks = sum / current.size();
         }
 
@@ -256,7 +264,7 @@ public class FreshnessService {
 
         List<String> issues = new ArrayList<>();
         for (BlockCheck c : current)
-            if (!"OK".equals(c.status())) issues.add((c.blockTitle() == null ? "A view" : c.blockTitle()) + ": " + c.message());
+            if (!needsNothing(c)) issues.add((c.blockTitle() == null ? "A view" : c.blockTitle()) + ": " + c.message());
         if ("overdue".equals(reviewState))
             issues.add("Review was due " + page.reviewBy().format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)));
         if ("unset".equals(reviewState)) issues.add("No review date set");
@@ -270,15 +278,23 @@ public class FreshnessService {
                 level, current, page.reviewBy(), reviewState, helpful, fb.size(), page.views(), checkedAt, issues);
     }
 
+    /** OK, or CHANGED: the API changed shape but not in anything this view shows, so nobody has anything to do. */
+    static boolean needsNothing(BlockCheck c) {
+        return "OK".equals(c.status()) || "CHANGED".equals(c.status());
+    }
+
     private static Map<String, String> defaults(List<Variable> vars) {
         Map<String, String> out = new LinkedHashMap<>();
         if (vars != null) for (Variable v : vars) if (v.name() != null) out.put(v.name(), v.defaultValue());
         return out;
     }
 
-    private static String friendly(String path) {
-        String p = path.startsWith("$.") ? path.substring(2) : path;
-        return p.isEmpty() || "$".equals(p) ? "the expected data" : p;
+    /** A field the way a person would say it: {@code $.components[].status} is "status (in components)". */
+    static String friendly(String path) {
+        String p = path == null ? "" : path.replace("[]", "").replaceFirst("^\\$\\.?", "");
+        if (p.isEmpty()) return "the data it used to";
+        int dot = p.lastIndexOf('.');
+        return dot < 0 ? p : p.substring(dot + 1) + " (in " + p.substring(0, dot).replace(".", ", ") + ")";
     }
 
     /** Drops paths whose parent is also missing, so a removed object reports once. */

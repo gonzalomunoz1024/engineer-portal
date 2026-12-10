@@ -5,7 +5,9 @@ import { Icon } from '../components/ui/Icons'
 import { Modal } from '../components/ui/Overlay'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
-import type { ComposeJob } from '../types'
+import { LiveBlock } from '../components/LiveBlock'
+import { Segmented } from '../components/ui/Segmented'
+import type { ComposeJob, PageContent } from '../types'
 import { HtmlFrame, htmlTitle } from '../views/HtmlFrame'
 
 export const SKILL_PATH = '/v1/agent/skill'
@@ -21,17 +23,24 @@ interface UseProps {
   useLabel: string
 }
 
+/** What Devin builds: a page of portal blocks anyone can edit, or one free-form HTML page. */
+type Format = 'blocks' | 'html'
+
 /**
  * "Build with an AI agent", two ways, one choice up front:
  * - Devin builds it: describe the page, the portal runs Devin with the skill and your APIs.
  * - Your own AI agent: copy a prompt (or the skill) into your local copilot, drop its HTML back.
  * Either way the result is previewed, then becomes a page or a block.
  */
-export function AgentKit({ onUse, useLabel, onBack, spaceId, initial = 'devin' }: UseProps & {
+export function AgentKit({ onUse, onUseDraft, useLabel, onBack, spaceId, initial = 'devin', choose = true }: UseProps & {
   onBack?: () => void
   /** where Devin's job is filed */
   spaceId?: string
   initial?: AgentPath
+  /** false when the person already chose who builds it (the New page sheet asks once, up front) */
+  choose?: boolean
+  /** given when the result may be a whole page of portal blocks (a new page); absent when only HTML fits (a block) */
+  onUseDraft?: (jobId: string) => Promise<void>
 }) {
   const [path, setPath] = useState<AgentPath>(initial)
   return (
@@ -39,16 +48,18 @@ export function AgentKit({ onUse, useLabel, onBack, spaceId, initial = 'devin' }
       <div className="mx-auto w-full max-w-2xl px-6 py-6">
         {onBack && (
           <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-footnote text-secondary hover:text-primary">
-            <Icon name="arrow-left" size={14} /> All templates
+            <Icon name="arrow-left" size={14} /> Back
           </button>
         )}
-        <div className="mb-7 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Who builds the page">
-          <PathCard active={path === 'devin'} onClick={() => setPath('devin')} icon="wand" title="Devin builds it for you"
-            hint="Describe the page. The portal does the rest." />
-          <PathCard active={path === 'own'} onClick={() => setPath('own')} icon="sparkle" title="Use your own AI agent"
-            hint="Copilot or any agent on your computer." />
-        </div>
-        {path === 'devin' ? <DevinPath spaceId={spaceId} onUse={onUse} useLabel={useLabel} key="devin" />
+        {choose && (
+          <div className="mb-7 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Who builds the page">
+            <PathCard active={path === 'devin'} onClick={() => setPath('devin')} icon="wand" title="Devin builds it for you"
+              hint="Describe the page. The portal does the rest." />
+            <PathCard active={path === 'own'} onClick={() => setPath('own')} icon="sparkle" title="Use your own AI agent"
+              hint="Copilot or any agent on your computer." />
+          </div>
+        )}
+        {path === 'devin' ? <DevinPath spaceId={spaceId} onUse={onUse} onUseDraft={onUseDraft} useLabel={useLabel} key="devin" />
           : <OwnAgent onUse={onUse} useLabel={useLabel} key="own" />}
       </div>
     </div>
@@ -72,8 +83,9 @@ function PathCard({ active, onClick, icon, title, hint }: { active: boolean; onC
 }
 
 /** Devin (or, with no Devin key, the portal's local drafter) builds the page from a description. */
-function DevinPath({ spaceId, onUse, useLabel }: UseProps & { spaceId?: string }) {
+function DevinPath({ spaceId, onUse, onUseDraft, useLabel }: UseProps & { spaceId?: string; onUseDraft?: (jobId: string) => Promise<void> }) {
   const [what, setWhat] = useState('')
+  const [format, setFormat] = useState<Format>(onUseDraft ? 'blocks' : 'html')
   const [job, setJob] = useState<ComposeJob>()
   const [provider, setProvider] = useState<'devin' | 'local'>()
   const [starting, setStarting] = useState(false)
@@ -92,7 +104,7 @@ function DevinPath({ spaceId, onUse, useLabel }: UseProps & { spaceId?: string }
     if (!what.trim() || !spaceId) return
     setStarting(true)
     try {
-      setJob(await api.compose({ prompt: what.trim(), spaceId, format: 'html' }))
+      setJob(await api.compose({ prompt: what.trim(), spaceId, format }))
     } catch (e) {
       toast({ text: (e as Error).message, tone: 'error' })
     } finally {
@@ -112,10 +124,19 @@ function DevinPath({ spaceId, onUse, useLabel }: UseProps & { spaceId?: string }
           placeholder="For example: the health of every platform component, with the ones that need a look first"
           className="field w-full resize-none leading-relaxed"
         />
+        {onUseDraft && (!job || job.status === 'FAILED') && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <Segmented<Format> size="sm" value={format} onChange={setFormat}
+              options={[{ value: 'blocks', label: 'Portal page' }, { value: 'html', label: 'Custom HTML' }]} />
+            <span className="text-caption text-tertiary">
+              {format === 'blocks' ? 'Built from portal blocks. Anyone can edit it afterwards.' : 'One free-form HTML page, for a layout the blocks cannot do.'}
+            </span>
+          </div>
+        )}
         <p className="mt-2 text-caption text-tertiary">
           {provider === 'local'
             ? 'Demo mode: no Devin key is set, so the portal drafts the page itself from your live APIs.'
-            : 'Devin reads the portal skill and your live APIs, then builds the page. It usually takes a few minutes.'}
+            : 'Devin reads your live APIs, then builds the page. It usually takes a few minutes.'}
         </p>
         {(!job || job.status === 'FAILED') && (
           <button onClick={start} disabled={!what.trim() || starting || !spaceId} className="btn btn-primary mt-3">
@@ -134,12 +155,46 @@ function DevinPath({ spaceId, onUse, useLabel }: UseProps & { spaceId?: string }
             <span className="flex-1">Devin is building your page…</span>
             {job.sessionUrl && <a href={job.sessionUrl} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">Watch Devin work</a>}
           </div>
-        ) : (
+        ) : html || !job.draft || !onUseDraft ? (
           <Preview html={html} initialTitle={job.draft?.title ?? ''} onUse={onUse} useLabel={useLabel}
             againLabel="Describe it again" onAgain={() => setJob(undefined)} />
+        ) : (
+          <DraftPreview draft={job.draft} useLabel={useLabel} onUse={() => onUseDraft(job.id)} onAgain={() => setJob(undefined)} />
         )}
       </Step>
     </>
+  )
+}
+
+/** A drafted page of portal blocks, running live, exactly as a reader would see it. */
+function DraftPreview({ draft, onUse, useLabel, onAgain }: { draft: PageContent; onUse: () => Promise<void>; useLabel: string; onAgain: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const vars = Object.fromEntries(draft.variables.map((v) => [v.name, v.defaultValue ?? '']))
+  const use = async () => {
+    setBusy(true)
+    try {
+      await onUse()
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="animate-fade-in">
+      <div className="max-h-[46vh] overflow-y-auto rounded-xl border border-stroke-light p-6">
+        <h4 className="text-title2 font-semibold tracking-tight">{draft.title}</h4>
+        {draft.summary && <p className="mt-1.5 text-body text-secondary">{draft.summary}</p>}
+        <div className="mt-6 space-y-8">
+          {draft.blocks.map((b) => <LiveBlock key={b.id} block={b} vars={vars} bare />)}
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <button onClick={use} disabled={busy} className="btn btn-primary">{busy ? 'Working…' : useLabel}</button>
+        <button onClick={onAgain} className="btn">Describe it again</button>
+        <span className="ml-auto text-caption text-tertiary">Opens in the editor. Nothing is published yet.</span>
+      </div>
+    </div>
   )
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icons'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
-import { fieldPaths, firstCollectionPath, humanize, suggest } from '../lib/data'
+import { applyTransform, fieldPaths, firstCollectionPath, humanize, suggest } from '../lib/data'
 import type { Block, Connection, Operation, Variable, ViewType } from '../types'
 import { VIEW } from '../views/catalog'
 import { useStudioRun } from '../studio/useStudioRun'
@@ -83,22 +83,27 @@ function LiveSettings({ block, onChange, connections, variables, onVariables, on
   const fits = new Set(suggestions.map((s) => s.type))
   const fields = useMemo(() => fieldPaths(output), [output])
 
-  // after a new operation is picked: take the first list in the response and bind the obvious fields
+  // After a new operation is picked: take the first list in the response and bind the obvious
+  // fields, in one step. The list is worked out here from the response itself, so the fields are
+  // never guessed from the output of the previous request.
   useEffect(() => {
     if (!autoBind.current || !run.result?.ok) return
     const body = run.result.body
-    const wantsList = VIEW[block.type].expects === 'array'
-    const transform = wantsList ? firstCollectionPath(body) ?? '' : ''
-    if (transform !== (block.transform ?? '')) {
-      onChange({ ...block, transform })
-      return // wait for the transform to apply, then bind
+    const transform = VIEW[block.type].expects === 'array' ? firstCollectionPath(body) ?? '' : ''
+    let stale = false
+    applyTransform(transform, body)
+      .then((out) => {
+        if (stale) return
+        autoBind.current = false
+        const s = suggest(out).find((x) => x.type === block.type)
+        onChange({ ...block, transform, options: s ? { ...block.options, ...s.options } : block.options })
+      })
+      .catch(() => {})
+    return () => {
+      stale = true
     }
-    if (output === undefined) return
-    autoBind.current = false
-    const s = suggest(output).find((x) => x.type === block.type)
-    if (s) onChange({ ...block, options: { ...block.options, ...s.options } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.result, output])
+  }, [run.result])
 
   const pickOp = (key: string) => {
     const o = ops.find((x) => `${x.method} ${x.path}` === key)

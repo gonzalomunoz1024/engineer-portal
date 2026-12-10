@@ -17,3 +17,6 @@ frontend/dist/
 # Env
 .env
 .env.*
+
+# End to end check output
+e2e/out/

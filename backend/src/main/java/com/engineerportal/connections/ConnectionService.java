@@ -41,6 +41,8 @@ public class ConnectionService {
         if (c.name() == null || c.name().isBlank()) return Mono.error(new IllegalArgumentException("A connection needs a name"));
         if (c.baseUrl() == null || !c.baseUrl().matches("(?i)^https?://.+"))
             return Mono.error(new IllegalArgumentException("Base URL must start with http:// or https://"));
+        String secretProblem = com.engineerportal.invoke.Secrets.problem(c.secretEnv());
+        if (secretProblem != null) return Mono.error(new IllegalArgumentException(secretProblem));
         String base = c.baseUrl().trim().replaceAll("/+$", "");
         return repo.save(new Connection(id, c.name().trim(), c.description(), base, c.headers(), c.secretEnv(),
                 c.authHeader(), c.authScheme(), c.openApiPath(), c.createdAt() == null ? Instant.now() : c.createdAt()));

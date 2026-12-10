@@ -24,7 +24,16 @@ export function pickImage(): Promise<File | undefined> {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'image/png,image/jpeg,image/gif,image/webp'
-    input.onchange = () => resolve(input.files?.[0])
+    input.hidden = true
+    const done = (file?: File) => {
+      input.remove()
+      resolve(file)
+    }
+    input.onchange = () => done(input.files?.[0])
+    // closing the picker without choosing answers too, so nothing is left waiting
+    input.addEventListener('cancel', () => done())
+    // in the page while it is open: some browsers only report the choice for an attached field
+    document.body.appendChild(input)
     input.click()
   })
 }

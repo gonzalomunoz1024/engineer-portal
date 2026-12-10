@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/ui/Icons'
 import { formatDate, timeAgo } from '../lib/data'
 import { cx } from '../lib/cx'
-import type { PageContent, PageFreshness, PageVersion, Variable } from '../types'
+import type { Page, PageContent, PageFreshness, PageVersion, Variable } from '../types'
 import { Label } from './RequestPane'
 
 export interface PageMeta {
@@ -17,6 +17,8 @@ export interface PageMeta {
 export function PageSettings({
   content,
   meta,
+  saved,
+  hint,
   onContent,
   onMeta,
   versions,
@@ -24,7 +26,12 @@ export function PageSettings({
   onSelectBlock,
 }: {
   content: PageContent
+  /** only what the author changed here; everything else shows what is saved */
   meta: PageMeta
+  /** the page as the server has it */
+  saved?: Page | null
+  /** one line under the heading, for the screen this sits in */
+  hint?: string
   onContent: (c: PageContent) => void
   onMeta: (m: PageMeta) => void
   versions: () => Promise<PageVersion[]>
@@ -46,7 +53,7 @@ export function PageSettings({
     <div className="mx-auto max-w-2xl space-y-8 pb-16">
       <div>
         <h2 className="text-title2 font-semibold">Page settings</h2>
-        <p className="mt-1 text-footnote text-secondary">Select a block on the left to edit it, or add one.</p>
+        {hint && <p className="mt-1 text-footnote text-secondary">{hint}</p>}
       </div>
 
       {problems.length > 0 && (
@@ -78,15 +85,17 @@ export function PageSettings({
           </div>
           <div>
             <Label>Address</Label>
-            <input className="field field-mono" value={meta.slug ?? ''} onChange={(e) => onMeta({ ...meta, slug: e.target.value })} />
+            <input className="field field-mono" value={meta.slug ?? saved?.slug ?? ''} onChange={(e) => onMeta({ ...meta, slug: e.target.value })} />
+            {meta.slug === undefined && saved && !saved.published && <Hint>Follows the title until you publish.</Hint>}
           </div>
           <div>
             <Label>Owner (team or person)</Label>
-            <input className="field" value={meta.owner ?? ''} placeholder="platform-sre" onChange={(e) => onMeta({ ...meta, owner: e.target.value || undefined })} />
+            <input className="field" value={meta.owner ?? ''} placeholder="The team that keeps this page true" onChange={(e) => onMeta({ ...meta, owner: e.target.value || undefined })} />
           </div>
           <div>
             <Label>Review by</Label>
-            <input type="date" className="field" value={meta.reviewBy ?? ''} onChange={(e) => onMeta({ ...meta, reviewBy: e.target.value || undefined })} />
+            <input type="date" className="field" value={meta.reviewBy ?? saved?.reviewBy ?? ''} onChange={(e) => onMeta({ ...meta, reviewBy: e.target.value || undefined })} />
+            {!meta.reviewBy && !saved?.reviewBy && <Hint>Set to six months from the day you publish.</Hint>}
           </div>
         </div>
       </section>
@@ -135,4 +144,8 @@ export function PageSettings({
       </section>
     </div>
   )
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1 text-caption text-tertiary">{children}</p>
 }

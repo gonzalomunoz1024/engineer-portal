@@ -17,7 +17,10 @@ public final class Templates {
         Matcher m = TOKEN.matcher(template);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            String v = vars == null ? null : vars.get(m.group(1));
+            String name = m.group(1);
+            // {{vars.team}} and {{team}} mean the same thing
+            if (name.startsWith("vars.")) name = name.substring(5);
+            String v = vars == null ? null : vars.get(name);
             m.appendReplacement(out, Matcher.quoteReplacement(v == null ? "" : v));
         }
         m.appendTail(out);

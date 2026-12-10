@@ -198,6 +198,8 @@ export interface SearchHit {
   subtitle?: string
   spaceSlug: string
   pageSlug?: string
+  /** the words around the match, when it was in the page's text */
+  snippet?: string
 }
 
 export interface ComposeJob {
