@@ -19,6 +19,7 @@ import type { Block, Connection, Page, PageContent, PageFreshness, Space } from 
 import { VIEW } from '../views/catalog'
 import { Inserter } from './Inserter'
 import { isText, type Insert } from './inserts'
+import { HtmlFrame } from '../views/HtmlFrame'
 import { BlockPanel } from './LivePanel'
 import { RichText } from './RichText'
 import { isImage, pickImage, uploadImage } from './uploads'
@@ -132,7 +133,7 @@ export function Editor() {
     if (VIEW[b.type]?.live && b.type !== 'prose' && b.type !== 'callout')
       b.query = { connectionId: connections[0]?.id ?? '', method: 'GET', path: '', params: {} }
     insertAt(index, b)
-    if (b.query || b.type === 'callout') select(b.id)
+    if (b.query || b.type === 'callout' || b.type === 'html') select(b.id)
     else select(undefined)
     setFocusId(b.id)
   }
@@ -344,7 +345,7 @@ function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onD
             {!text && <MenuItem icon="sliders" label="Settings" onClick={() => { setMenu(false); onSelect() }} />}
             {block.type === 'callout' && <MenuItem icon="sliders" label="Change kind" onClick={() => { setMenu(false); onSelect() }} />}
             <MenuItem icon="copy" label="Duplicate" onClick={() => { setMenu(false); onDuplicate() }} />
-            {!text && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
+            {!text && block.type !== 'html' && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
             <MenuItem icon="trash" label="Delete" danger onClick={() => { setMenu(false); onDelete() }} />
           </PopoverPanel>
         )}
@@ -359,6 +360,8 @@ function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onD
               placeholder="Write something, or press + for images, steps and live data" />
           </div>
         )
+      ) : block.type === 'html' ? (
+        <HtmlCanvas block={block} vars={vars} selected={selected} onSelect={onSelect} onChange={onChange} onError={onError} />
       ) : (
         <div
           onClick={onSelect}
@@ -377,6 +380,52 @@ function CanvasBlock({ block, vars, selected, autoFocus, onSelect, onChange, onD
               </div>
             </div>
           )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** An HTML block on the canvas: live preview, clickable to select; interactive once selected. */
+function HtmlCanvas({ block, vars, selected, onSelect, onChange, onError }: {
+  block: Block
+  vars: Record<string, string>
+  selected: boolean
+  onSelect: () => void
+  onChange: (b: Block) => void
+  onError: (m: string) => void
+}) {
+  const [over, setOver] = useState(false)
+  const html = block.markdown ?? ''
+  const onDrop = (e: React.DragEvent) => {
+    const f = e.dataTransfer.files[0]
+    if (!f) return
+    e.preventDefault()
+    e.stopPropagation()
+    setOver(false)
+    if (!/\.html?$/i.test(f.name) && f.type !== 'text/html') return onError('Drop an .html file here.')
+    f.text().then((markdown) => onChange({ ...block, markdown }))
+  }
+  return (
+    <div
+      onClick={onSelect}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+      className={cx('relative -mx-3 rounded-xl px-3 py-3 transition', selected ? 'ring-2 ring-accent' : 'cursor-pointer hover:ring-1 hover:ring-stroke', over && 'ring-2 ring-accent bg-accent-tint')}
+    >
+      {html.trim() ? (
+        <>
+          <HtmlFrame html={html} vars={vars} />
+          {!selected && <div className="absolute inset-0" aria-hidden />}
+        </>
+      ) : (
+        <div className="flex items-center gap-3 rounded-lg border border-dashed border-stroke px-4 py-6 text-secondary">
+          <Icon name="layers" size={20} className="text-accent" />
+          <div>
+            <div className="text-body font-medium">HTML</div>
+            <div className="text-footnote text-tertiary">Drop the file your AI agent made here, or get the skill for your agent in the panel on the right.</div>
+          </div>
         </div>
       )}
     </div>
@@ -418,6 +467,7 @@ function MenuItem({ icon, label, onClick, danger }: { icon: Parameters<typeof Ic
 
 function MoreMenu({ onSettings, onTools, readerUrl }: { onSettings: () => void; onTools: () => void; readerUrl?: string }) {
   const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
   return (
@@ -429,6 +479,7 @@ function MoreMenu({ onSettings, onTools, readerUrl }: { onSettings: () => void; 
       </button>
       {open && (
         <PopoverPanel className="absolute top-full right-0 z-40 mt-2 w-60 p-1">
+          {readerUrl && <MenuItem icon="doc" label="Download as HTML" onClick={() => { setOpen(false); navigate(`${readerUrl}?export=html`) }} />}
           <MenuItem icon="command" label="API tools (for developers)" onClick={() => { setOpen(false); onTools() }} />
         </PopoverPanel>
       )}

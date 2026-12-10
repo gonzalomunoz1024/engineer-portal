@@ -7,6 +7,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
 import type { Space, Template } from '../types'
+import { AgentKit } from './AgentKit'
 
 /**
  * "New page" starts here. Every published page is a template, so the gallery grows as people
@@ -20,6 +21,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
   const [q, setQ] = useState('')
   const [spaceId, setSpaceId] = useState(initialSpace ?? '')
   const [busy, setBusy] = useState<string>()
+  const [agent, setAgent] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -56,12 +58,22 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
     }
   }
 
+  const fromAgent = async (html: string, title: string) => {
+    if (!spaceId) throw new Error('Choose a space first')
+    const p = await api.createPage({ spaceId, title })
+    await api.saveDraft(p.id, { content: { ...p.draft, title: title || p.draft.title, blocks: [{ id: Math.random().toString(36).slice(2, 10), type: 'html', markdown: html }] } })
+    onClose()
+    navigate(`/edit/${p.id}`)
+  }
+
   return (
     <Modal onClose={onClose} width="max-w-4xl" panelClassName="h-[80vh]">
       <div className="flex items-start justify-between gap-4 border-b border-stroke-light px-6 pt-5 pb-4">
         <div>
-          <h2 className="text-title3 font-semibold">New page</h2>
-          <p className="mt-0.5 text-footnote text-tertiary">Start blank, or from any page that already works the way you want.</p>
+          <h2 className="text-title3 font-semibold">{agent ? 'Build with an AI agent' : 'New page'}</h2>
+          <p className="mt-0.5 text-footnote text-tertiary">
+            {agent ? 'Your agent writes the HTML. The portal gives it the look and the live APIs.' : 'Start blank, from any page that already works the way you want, or with your AI agent.'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {spaces.length > 1 && (
@@ -76,6 +88,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
         </div>
       </div>
 
+      {agent ? <AgentKit useLabel="Create page" onUse={fromAgent} onBack={() => setAgent(false)} /> : <>
       <div className="flex flex-wrap items-center gap-1.5 px-6 pt-4">
         {caps.map((c) => (
           <button key={c} onClick={() => setCap(c)}
@@ -92,6 +105,12 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
           className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-stroke text-secondary transition hover:border-accent hover:bg-accent-tint hover:text-accent">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white"><Icon name="plus" size={18} strokeWidth={2.2} /></span>
           <span className="text-body font-medium">{busy === 'blank' ? 'Creating…' : 'Blank page'}</span>
+        </button>
+        <button onClick={() => setAgent(true)} disabled={!!busy}
+          className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-stroke px-4 text-secondary transition hover:border-accent hover:bg-accent-tint hover:text-accent">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-surface"><Icon name="sparkle" size={18} /></span>
+          <span className="text-body font-medium">Build with an AI agent</span>
+          <span className="text-caption text-tertiary">Get the skill, drop in the HTML</span>
         </button>
         {templates === null && [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[150px] rounded-xl" />)}
         {shown.map((t) => (
@@ -114,6 +133,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
           <div className="col-span-full py-10 text-center text-footnote text-tertiary">No templates match. Try another filter.</div>
         )}
       </div>
+      </>}
     </Modal>
   )
 }

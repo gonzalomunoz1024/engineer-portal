@@ -6,6 +6,7 @@ import { fieldPaths, firstCollectionPath, humanize, suggest } from '../lib/data'
 import type { Block, Connection, Operation, Variable, ViewType } from '../types'
 import { VIEW } from '../views/catalog'
 import { useStudioRun } from '../studio/useStudioRun'
+import { AgentModal } from './AgentKit'
 
 const SHOW_AS: ViewType[] = ['table', 'status', 'stat', 'chart', 'timeline', 'list', 'keyvalue', 'code']
 const TONES = [
@@ -35,7 +36,9 @@ export function BlockPanel(props: {
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-4">
-        {block.type === 'callout' && !block.query ? (
+        {block.type === 'html' ? (
+          <HtmlSettings block={block} onChange={onChange} />
+        ) : block.type === 'callout' && !block.query ? (
           <Field label="Kind">
             <div className="grid grid-cols-2 gap-1.5">
               {TONES.map((t) => (
@@ -251,6 +254,34 @@ function Status({ run, hasQuery }: { run: ReturnType<typeof useStudioRun>; hasQu
         <><span className="h-1.5 w-1.5 rounded-full bg-critical" /> {r.error ?? `The API answered ${r.status}`}</>
       ) : null}
       {run.transformError && <span className="text-critical">· The transform has an error</span>}
+    </div>
+  )
+}
+
+function HtmlSettings({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const [agent, setAgent] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const html = block.markdown ?? ''
+  const set = (markdown: string) => onChange({ ...block, markdown })
+  return (
+    <div className="space-y-5">
+      <button onClick={() => setAgent(true)}
+        className="flex w-full items-center gap-3 rounded-xl bg-surface-secondary px-4 py-3.5 text-left transition hover:bg-accent-tint">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-surface"><Icon name="sparkle" size={16} /></span>
+        <span>
+          <span className="block text-footnote font-semibold">Build with an AI agent</span>
+          <span className="block text-caption text-tertiary">Get the skill for your agent, then drop in what it makes</span>
+        </span>
+      </button>
+      <Field label="File">
+        <button onClick={() => fileRef.current?.click()} className="btn w-full">{html.trim() ? 'Replace with another file' : 'Choose an HTML file'}</button>
+        <input ref={fileRef} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => e.target.files?.[0]?.text().then(set)} />
+      </Field>
+      <Field label="HTML" hint="Changes show on the page as you type. Live data comes from portal.get, described in the skill.">
+        <textarea value={html} onChange={(e) => set(e.target.value)} spellCheck={false}
+          placeholder="<h2>Hello</h2>" className="field field-mono h-72 w-full resize-y text-[12px] leading-relaxed" />
+      </Field>
+      {agent && <AgentModal onClose={() => setAgent(false)} onUse={(h) => set(h)} />}
     </div>
   )
 }

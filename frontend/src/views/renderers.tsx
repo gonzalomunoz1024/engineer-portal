@@ -1,3 +1,4 @@
+import { HtmlFrame } from './HtmlFrame'
 import { useMemo, useState } from 'react'
 import { cx } from '../lib/cx'
 import {
@@ -49,6 +50,8 @@ export function ViewRenderer({ block, data, vars }: ViewProps) {
       return <KeyValue data={data} />
     case 'code':
       return <Code block={block} data={data} />
+    case 'html':
+      return block.markdown?.trim() ? <HtmlFrame html={block.markdown} vars={vars} title={block.title} /> : null
     default:
       return <JsonTree value={data} className="rounded-lg bg-surface-secondary p-4" />
   }

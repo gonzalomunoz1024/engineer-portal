@@ -16,4 +16,12 @@ class CapabilitiesTest {
         assertThat(ContentService.capabilities(c))
                 .containsExactly("Screenshots", "Steps", "Live data", "Table", "Reader inputs");
     }
+
+    @Test
+    void htmlBlocksAreCustomHtmlAndSearchableAsText() {
+        PageContent c = new PageContent("T", null, List.of(), List.of(
+                new Block("h", "html", null, "<style>p{}</style><h2>Fleet</h2><script>portal.get('a','/b')</script>", null, null, null)));
+        assertThat(ContentService.capabilities(c)).containsExactly("Custom HTML", "Live data");
+        assertThat(ContentService.htmlText("<style>p{}</style><h2>Fleet</h2><script>x()</script>").trim()).isEqualTo("Fleet");
+    }
 }

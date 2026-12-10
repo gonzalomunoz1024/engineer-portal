@@ -24,6 +24,8 @@ API lives in code, so adding or changing a page never needs a deploy.
 | **Reader** | Fast pages whose views load live data, with variables in the URL (`?env=prod`), prose with `{{data.path}}` tokens, and a "Was this helpful?" signal. |
 | **Editor** | A writing surface for people who don't code. Click and type, select text for the format bar, press + (or drop an image) to add a block, drag the grip to reorder. Live blocks are set up in a side panel: pick a data source, pick what to show, pick how to show it. Autosaves; Publish when ready. |
 | **Templates** | Every published page is a template. "New page" opens a gallery filtered by capability (steps, screenshots, live table, status grid, chart, reader inputs...); picking one copies its blocks into a new draft. |
+| **Build with an AI agent** | "New page → Build with an AI agent" (or + → HTML on any page). Step 1 hands your agent a skill, `GET /v1/agent/skill`: the portal's look, helper classes, and the live list of APIs it can read. Step 2: drop the HTML file it returns. HTML runs in a sandboxed frame with the portal's design tokens, and reads live data through `portal.get(connection, path)`, which goes through the invoke proxy (GET only, secrets stay on the server). |
+| **Download HTML** | Any page, from the reader or the editor menu, as one self-contained HTML file with its live data as of now. |
 | **Images** | Paste, drop or pick an image; it is stored in Mongo (`/v1/assets`) and referenced from the page's markdown. |
 | **API tools (Studio)** | Three panes: Request, Data, View. Pick an operation from the API's OpenAPI spec, see the response as a tree, click fields to bind them, preview instantly, autosave drafts, publish versions. |
 | **Freshness guardian** | On publish, each live block's response shape is fingerprinted. A scheduled check re-runs every query and flags views whose bound fields disappeared (BROKEN) or whose shape drifted (CHANGED). Each page gets a 0 to 100 freshness score from block health, review date and reader feedback. |
@@ -76,13 +78,14 @@ API connections never store secrets. A connection names an environment variable 
 ```
 frontend/  React 19, Vite, Tailwind v4 (Atlas design tokens), JSONata, react-router
   pages/      Home, Space, Reader, Hub
-  editor/     the page editor: rich text (TipTap), inserter, live block panel, templates, uploads
+  editor/     the page editor: rich text (TipTap), inserter, live block panel, templates, uploads, AI agent kit
   studio/     Studio, Request / Data / Bind panes, page settings
   views/      the view catalog and its renderers (one renderer per view type)
 
 backend/   Spring Boot 4 WebFlux, reactive MongoDB, Gradle (Kotlin DSL), Java 21
   content/      spaces, pages (draft + published), versions, feedback, search      /v1/spaces, /v1/pages, /v1/templates
   assets/       uploaded images stored in Mongo                                    /v1/assets
+  agent/        the skill for people's own AI agents (rules + live API list)       /v1/agent/skill
   connections/  API connections and their OpenAPI operations                       /v1/connections
   invoke/       proxy that runs a block's request with variables, secrets, cache   /v1/invoke
   freshness/    shape fingerprints, scheduled checks, scores                       /v1/freshness

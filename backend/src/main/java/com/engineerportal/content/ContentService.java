@@ -121,6 +121,11 @@ public class ContentService {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         for (Block b : c.blocks()) {
             String md = b.markdown() == null ? "" : b.markdown();
+            if ("html".equals(b.type())) {
+                out.add("Custom HTML");
+                if (md.contains("portal.get(")) out.add("Live data");
+                continue;
+            }
             if (md.contains("![")) out.add("Screenshots");
             if (md.startsWith("## ") || md.contains("\n## ") || md.startsWith("1. ") || md.contains("\n1. ")) out.add("Steps");
             if (b.query() != null) out.add("Live data");
@@ -216,9 +221,16 @@ public class ContentService {
         StringBuilder sb = new StringBuilder();
         for (Block b : c.blocks()) {
             if (b.title() != null) sb.append(b.title()).append(' ');
-            if (b.markdown() != null) sb.append(b.markdown()).append(' ');
+            if (b.markdown() != null) sb.append("html".equals(b.type()) ? htmlText(b.markdown()) : b.markdown()).append(' ');
         }
         return sb.toString();
+    }
+
+    /** The words in an HTML block, for search: no scripts, styles or tags. */
+    static String htmlText(String html) {
+        return html.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
+                .replaceAll("(?s)<[^>]+>", " ")
+                .replaceAll("\\s+", " ");
     }
 
     private static PageContent normalize(PageContent c) {

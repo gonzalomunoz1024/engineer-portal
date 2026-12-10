@@ -41,6 +41,7 @@ export const CATALOG: ViewSpec[] = [
     slots: [ { key: 'title', label: 'Title', required: true }, { key: 'subtitle', label: 'Subtitle' }, { key: 'meta', label: 'Right side' } ] },
   { type: 'keyvalue', label: 'Details', description: 'Every field of one record as label and value.', icon: 'grid', expects: 'object', slots: [], live: true },
   { type: 'code', label: 'Code', description: 'Source, config or a sample request.', icon: 'command', expects: 'string', slots: [], live: true },
+  { type: 'html', label: 'HTML', description: 'A page or widget built by an AI agent from the portal skill, or by hand. Runs in a safe frame and reads live data through portal.get.', icon: 'layers', expects: 'any', slots: [], live: false },
   { type: 'json', label: 'JSON', description: 'The data as a tree. A last resort.', icon: 'command', expects: 'any', slots: [], live: true },
 ]
 

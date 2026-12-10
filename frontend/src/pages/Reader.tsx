@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FreshnessRing } from '../components/FreshnessRing'
 import { LiveBlock } from '../components/LiveBlock'
@@ -6,6 +6,7 @@ import { useToast } from '../components/Toast'
 import { Icon } from '../components/ui/Icons'
 import { Skeleton } from '../components/ui/Skeleton'
 import { api } from '../lib/api'
+import { download, pageToHtml, settled } from '../lib/exportHtml'
 import { cx } from '../lib/cx'
 import { formatDate, timeAgo } from '../lib/data'
 import type { PageFreshness, ReaderPage, Variable } from '../types'
@@ -17,6 +18,34 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
   const [missing, setMissing] = useState(false)
   const [fresh, setFresh] = useState<PageFreshness | null>(null)
   const [params, setParams] = useSearchParams()
+  const articleRef = useRef<HTMLElement>(null)
+  const [exporting, setExporting] = useState(false)
+  const toast = useToast()
+
+  const exportHtml = async () => {
+    const root = articleRef.current
+    if (!root || !page) return
+    setExporting(true)
+    try {
+      await settled(root)
+      const html = await pageToHtml(root, page.content.title, window.location.href.replace(/[?&]export=html/, ''))
+      download(`${page.page.slug || 'page'}.html`, html)
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  // /s/space/page?export=html downloads once the live views have loaded (the editor links here)
+  useEffect(() => {
+    if (!page || params.get('export') !== 'html') return
+    const next = new URLSearchParams(params)
+    next.delete('export')
+    setParams(next, { replace: true })
+    void exportHtml()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page])
 
   useEffect(() => {
     api.read(spaceSlug, pageSlug).then((p) => {
@@ -54,7 +83,7 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
   }
 
   return (
-    <article className="animate-fade-in mx-auto max-w-[760px]">
+    <article ref={articleRef} className="animate-fade-in mx-auto max-w-[760px]">
       <header>
         <h1 className="text-[40px] leading-[1.1] font-semibold tracking-[-0.03em]">{content.title}</h1>
         {content.summary && <p className="mt-3 text-title3 leading-snug text-secondary">{content.summary}</p>}
@@ -67,7 +96,11 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
           )}
           {meta.owner && <span>Owned by {meta.owner}</span>}
           {meta.updatedAt && <span>Updated {timeAgo(meta.updatedAt)}</span>}
-          <Link to={`/edit/${meta.id}`} className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
+          <button data-export="skip" onClick={exportHtml} disabled={exporting} title="Download this page as one HTML file, live data included"
+            className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
+            <Icon name="arrow-right" size={13} className="rotate-90" /> {exporting ? 'Preparing…' : 'Download HTML'}
+          </button>
+          <Link data-export="skip" to={`/edit/${meta.id}`} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
             <Icon name="pencil" size={13} /> Edit
           </Link>
         </div>
@@ -130,7 +163,7 @@ function PageFooter({ pageId, owner, reviewBy, version }: { pageId: string; owne
     api.feedback(pageId, helpful).then(() => toast({ text: 'Thanks. The owner sees this.', tone: 'ok' })).catch(() => {})
   }
   return (
-    <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-stroke-light pt-6 text-footnote text-tertiary">
+    <footer data-export="skip" className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-stroke-light pt-6 text-footnote text-tertiary">
       <div className="flex items-center gap-3">
         <span>Was this helpful?</span>
         {(['yes', 'no'] as const).map((k) => {

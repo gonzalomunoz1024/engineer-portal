@@ -33,6 +33,7 @@ export type ViewType =
   | 'keyvalue'
   | 'code'
   | 'json'
+  | 'html'
 
 export interface Column {
   field: string

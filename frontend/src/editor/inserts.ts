@@ -30,6 +30,7 @@ export const INSERTS: Insert[] = [
   { key: 'list', label: 'Bulleted list', hint: 'Points in any order', icon: 'list', group: 'write', make: () => ({ type: 'prose', markdown: '- ' }) },
   { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
+  { key: 'html', label: 'HTML', hint: 'A page or widget from an AI agent', icon: 'layers', group: 'write', make: () => ({ type: 'html', markdown: '' }) },
   { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', make: () => ({ type: 'prose', markdown: '---' }) },
   live('table', 'Table', 'Rows from an API, always current', 'grid'),
   live('status', 'Status grid', 'Green, amber and red at a glance', 'heart-pulse'),
