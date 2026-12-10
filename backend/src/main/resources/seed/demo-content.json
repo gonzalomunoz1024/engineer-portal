@@ -10,12 +10,12 @@
   ],
   "spaces": [
     {
-      "slug": "infrastructure-consumers",
-      "name": "Infrastructure consumers",
+      "slug": "infrastructure-requests",
+      "name": "Infrastructure requests",
       "icon": "🏗️",
       "accent": "blue",
-      "order": 1,
-      "tagline": "App teams requesting infrastructure: evaluations, results and exemptions",
+      "order": 0,
+      "tagline": "Request, track, change and troubleshoot infrastructure",
       "pages": [
         {
           "slug": "start-here",
@@ -25,7 +25,7 @@
           "owner": "platform-enablement",
           "reviewBy": "2027-03-01",
           "content": {
-            "title": "Infrastructure consumers",
+            "title": "Infrastructure requests",
             "summary": "Everything an app team needs to get infrastructure through guardrails.",
             "blocks": [
               {
@@ -554,7 +554,7 @@
               },
               {
                 "type": "callout",
-                "markdown": "Still stuck? Page the on-call of the workflow that failed. It is listed under Provider teams, **Support model and on-call**.",
+                "markdown": "Still stuck? Page the on-call of the workflow that failed. It is listed under Workflows, **Support model and on-call**.",
                 "options": {
                   "tone": "info"
                 }
@@ -569,15 +569,16 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
-      "slug": "guardrail-authors",
-      "name": "Guardrail authors",
+      "slug": "guardrails",
+      "name": "Guardrails",
       "icon": "🛡️",
       "accent": "violet",
-      "order": 2,
-      "tagline": "Rego, OPA bundles, suites and configuration",
+      "order": 1,
+      "tagline": "Write Rego, build bundles and suites, test policies",
       "pages": [
         {
           "slug": "overview",
@@ -587,7 +588,7 @@
           "owner": "guardrail-authors",
           "reviewBy": "2027-02-15",
           "content": {
-            "title": "Guardrail authors",
+            "title": "Guardrails",
             "summary": "Write the rules every infrastructure request is checked against.",
             "blocks": [
               {
@@ -1055,15 +1056,16 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
-      "slug": "provider-teams",
-      "name": "Provider teams",
+      "slug": "workflows",
+      "name": "Workflows",
       "icon": "🧩",
       "accent": "orange",
-      "order": 3,
-      "tagline": "Workflow publishers: contracts, versions, sandbox and support",
+      "order": 2,
+      "tagline": "Build, version and support the workflows that create infrastructure",
       "pages": [
         {
           "slug": "overview",
@@ -1073,7 +1075,7 @@
           "owner": "platform-workflows",
           "reviewBy": "2027-02-20",
           "content": {
-            "title": "Provider teams",
+            "title": "Workflows",
             "summary": "Publish workflows that turn requests into real infrastructure.",
             "blocks": [
               {
@@ -1251,7 +1253,7 @@
               },
               {
                 "type": "prose",
-                "markdown": "## 4. Add guardrails\n\nNow take the **policy bundles** that Guardrail authors built and attach them to your workflow. On the workflow's **Guardrails** tab, tick each bundle, set it to **Block** or **Warn**, and choose whether it runs before or after provisioning. Every request for your resource type is then checked by those guardrails. When it works, **Test in sandbox**, then publish it.\n\n![The workflow Guardrails tab with policy bundles ticked](/docs/ui/add-guardrails.png)"
+                "markdown": "## 4. Add guardrails\n\nNow take the **policy bundles** that guardrail authors built and attach them to your workflow. On the workflow's **Guardrails** tab, tick each bundle, set it to **Block** or **Warn**, and choose whether it runs before or after provisioning. Every request for your resource type is then checked by those guardrails. When it works, **Test in sandbox**, then publish it.\n\n![The workflow Guardrails tab with policy bundles ticked](/docs/ui/add-guardrails.png)"
               },
               {
                 "type": "table",
@@ -1657,15 +1659,16 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
-      "slug": "platform-operators",
-      "name": "Platform operators",
+      "slug": "platform-operations",
+      "name": "Platform operations",
       "icon": "📟",
       "accent": "green",
-      "order": 4,
-      "tagline": "SRE: architecture, health, runbooks and configuration",
+      "order": 3,
+      "tagline": "Health, observability and alerting",
       "pages": [
         {
           "slug": "health",
@@ -1720,24 +1723,16 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
-      "slug": "security-risk-audit",
-      "name": "Security, risk and audit",
-      "icon": "🔐",
-      "accent": "pink",
-      "order": 5,
-      "tagline": "Authentication and authorization model",
-      "pages": []
-    },
-    {
-      "slug": "developers",
-      "name": "Developers",
+      "slug": "developer-apis",
+      "name": "Developer APIs",
       "icon": "⌘",
       "accent": "teal",
-      "order": 6,
-      "tagline": "Integrating programmatically: API reference",
+      "order": 4,
+      "tagline": "Every API operation, from the published OpenAPI document",
       "pages": [
         {
           "slug": "api-reference",
@@ -1778,15 +1773,16 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
-      "slug": "leadership",
-      "name": "Leadership and product",
+      "slug": "roadmap",
+      "name": "Roadmap and changelog",
       "icon": "🧭",
       "accent": "gray",
-      "order": 7,
-      "tagline": "Roadmap and changelog",
+      "order": 5,
+      "tagline": "What shipped and what is next",
       "pages": [
         {
           "slug": "roadmap",
@@ -1818,7 +1814,8 @@
             ]
           }
         }
-      ]
+      ],
+      "kind": "team"
     },
     {
       "slug": "identity-and-access",
@@ -1826,7 +1823,7 @@
       "tagline": "Sign-in, service accounts and permissions",
       "icon": "🔑",
       "accent": "violet",
-      "order": 20,
+      "order": 6,
       "kind": "team",
       "pages": [
         {
@@ -1861,7 +1858,7 @@
       "tagline": "Databases, caches and streams",
       "icon": "🗄️",
       "accent": "teal",
-      "order": 21,
+      "order": 7,
       "kind": "team",
       "pages": [
         {

@@ -58,7 +58,7 @@ public class ContentService {
         String slug = s.slug() == null || s.slug().isBlank() ? Slugs.of(s.name()) : Slugs.of(s.slug());
         return spaces.save(new Space(s.id(), slug, s.name().trim(), s.tagline(), s.icon(),
                 s.accent() == null ? "blue" : s.accent(), s.order(), s.landingPageId(),
-                "team".equals(s.kind()) ? "team" : "role"));
+                "role".equals(s.kind()) ? "role" : "team"));
     }
 
     public Mono<Void> deleteSpace(String id) {

@@ -4,13 +4,13 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
- * A navigation home for one audience: a role (persona) or a team that keeps its own docs here.
+ * One team's documentation: a home in the portal where the team keeps its own pages.
  * Spaces are data: adding one is a write, not a deploy.
  *
- * @param icon   one emoji or short glyph shown on the persona card
+ * @param icon   one emoji or short glyph shown on the team card
  * @param accent a CSS colour token name (blue, green, orange, violet, pink, teal, gray)
  * @param landingPageId optional page rendered at the space's root
- * @param kind   role (default) or team; the home page lists them in separate sections
+ * @param kind   team (default): a team's own documentation. "role" is kept only for older data
  */
 @Document("spaces")
 public record Space(

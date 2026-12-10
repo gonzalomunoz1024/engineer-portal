@@ -48,7 +48,7 @@ export default function App() {
       <div className="min-h-screen">
         {!inStudio && <AppHeader onSearch={openPalette} mode={mode} onCycleTheme={cycle} />}
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home onSearch={openPalette} />} />
           <Route path="/s/:space" element={<SpaceView onCompose={() => setCompose(true)} onNewPage={openNew} />} />
           <Route path="/s/:space/:page" element={<SpaceView onCompose={() => setCompose(true)} onNewPage={openNew} />} />
           <Route path="/edit/:pageId" element={<Suspense fallback={null}><Editor /></Suspense>} />

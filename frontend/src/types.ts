@@ -9,7 +9,7 @@ export interface Space {
   accent?: string
   order: number
   landingPageId?: string
-  /** role (a persona) or team (a team's own docs) */
+  /** team: a team's own docs (the default). role is kept only for older data */
   kind?: 'role' | 'team'
 }
 

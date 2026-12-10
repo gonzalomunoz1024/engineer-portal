@@ -6,7 +6,6 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { accentTint, accentVar } from '../lib/accent'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
-import { persona } from '../lib/persona'
 import type { NewPageStart } from '../App'
 import type { PageSummary, Space } from '../types'
 import { NotFound } from './NotFound'
@@ -27,7 +26,6 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
     setMissing(false)
     api.space(spaceSlug).then((s) => {
       setSpace(s)
-      persona.set(s.slug)
     }).catch(() => setMissing(true))
     api.pages(spaceSlug).then(setPages).catch(() => setPages([]))
   }, [spaceSlug])
