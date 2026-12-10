@@ -53,7 +53,7 @@ public class DemoSeeder {
                     PageContent content) {}
 
     record SeedSpace(String slug, String name, String tagline, String icon, String accent, Integer order,
-                     List<SeedPage> pages) {}
+                     String kind, List<SeedPage> pages) {}
 
     record Seed(List<Connection> connections, List<SeedSpace> spaces) {}
 
@@ -80,7 +80,7 @@ public class DemoSeeder {
     }
 
     private Mono<Space> loadSpace(SeedSpace s) {
-        return content.saveSpace(new Space(null, s.slug(), s.name(), s.tagline(), s.icon(), s.accent(), s.order() == null ? 99 : s.order(), null))
+        return content.saveSpace(new Space(null, s.slug(), s.name(), s.tagline(), s.icon(), s.accent(), s.order() == null ? 99 : s.order(), null, s.kind()))
                 .flatMap(space -> Flux.fromIterable(s.pages() == null ? List.<SeedPage>of() : s.pages())
                         .concatMap(p -> content.create(new CreatePage(space.id(), p.content().title(), p.section(), null, null))
                                 .flatMap(created -> content.saveDraft(created.id(), new SaveDraft(p.content(),
@@ -90,7 +90,7 @@ public class DemoSeeder {
                         .collectList()
                         .flatMap(all -> Mono.justOrEmpty(all.stream().filter(Map.Entry::getKey).findFirst()))
                         .flatMap(landing -> content.saveSpace(new Space(space.id(), space.slug(), space.name(),
-                                space.tagline(), space.icon(), space.accent(), space.order(), landing.getValue())))
+                                space.tagline(), space.icon(), space.accent(), space.order(), landing.getValue(), space.kind())))
                         .defaultIfEmpty(space));
     }
 }

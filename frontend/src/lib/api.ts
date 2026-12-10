@@ -98,6 +98,7 @@ export const api = {
     method?: string
     path?: string
     params?: Record<string, string>
+    format?: 'blocks' | 'html'
   }) => post<ComposeJob>('/v1/compose', req),
   composeJob: (id: string) => get<ComposeJob>(`/v1/compose/${enc(id)}`),
   applyCompose: (id: string) => post<Page>(`/v1/compose/${enc(id)}/apply`),

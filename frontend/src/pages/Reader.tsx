@@ -50,7 +50,7 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
   useEffect(() => {
     api.read(spaceSlug, pageSlug).then((p) => {
       setPage(p)
-      document.title = `${p.content.title} · Engineer Portal`
+      document.title = `${p.content.title} · Engineering Portal`
       api.pageFreshness(p.page.id).then(setFresh).catch(() => {})
     }).catch(() => setMissing(true))
   }, [spaceSlug, pageSlug])

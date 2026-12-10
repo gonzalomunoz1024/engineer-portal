@@ -14,12 +14,15 @@ const Studio = lazy(() => import('./studio/Studio').then((m) => ({ default: m.St
 const Editor = lazy(() => import('./editor/Editor').then((m) => ({ default: m.Editor })))
 const TemplatePicker = lazy(() => import('./editor/TemplatePicker').then((m) => ({ default: m.TemplatePicker })))
 
+/** How a new page starts: the template gallery, Devin, or the person's own AI agent. */
+export type NewPageStart = 'templates' | 'devin' | 'own'
+
 export default function App() {
   const { mode, cycle } = useTheme()
   const [palette, setPalette] = useState(false)
   const [compose, setCompose] = useState(false)
-  const [newPage, setNewPage] = useState<{ spaceId?: string } | null>(null)
-  const openNew = useCallback((spaceId?: string) => setNewPage({ spaceId }), [])
+  const [newPage, setNewPage] = useState<{ spaceId?: string; begin?: NewPageStart } | null>(null)
+  const openNew = useCallback((spaceId?: string, begin?: NewPageStart) => setNewPage({ spaceId, begin }), [])
   const navigate = useNavigate()
   const location = useLocation()
   const inStudio = location.pathname.startsWith('/studio/') || location.pathname.startsWith('/edit/')
@@ -55,7 +58,7 @@ export default function App() {
         </Routes>
         {palette && <CommandPalette onClose={() => setPalette(false)} commands={commands} />}
         {compose && <ComposeModal onClose={() => setCompose(false)} />}
-        {newPage && <Suspense fallback={null}><TemplatePicker spaceId={newPage.spaceId} onClose={() => setNewPage(null)} /></Suspense>}
+        {newPage && <Suspense fallback={null}><TemplatePicker spaceId={newPage.spaceId} begin={newPage.begin} onClose={() => setNewPage(null)} /></Suspense>}
       </div>
     </ToastProvider>
   )

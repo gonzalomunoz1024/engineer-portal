@@ -84,7 +84,7 @@
 }
 
 /* ============================================================================
-   Engineer Portal — the Atlas design system (tokens, type scale, motion and
+   Engineering Portal — the Atlas design system (tokens, type scale, motion and
    materials carried over from atlas-service), plus space accents and the
    reading styles a documentation portal needs.
    ========================================================================== */
@@ -446,7 +446,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 8px 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 500;
   background: var(--color-surface-secondary); color: var(--color-text-primary);
-  transition: all 150ms; user-select: none;
+  transition: all 150ms; user-select: none; white-space: nowrap;
 }
 .btn:hover { background: var(--color-stroke-light); }
 .btn:active { transform: scale(0.97); }

@@ -7,21 +7,21 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
 import type { Space, Template } from '../types'
-import { AgentKit } from './AgentKit'
+import { AgentKit, type AgentPath } from './AgentKit'
 
 /**
  * "New page" starts here. Every published page is a template, so the gallery grows as people
  * write. Capabilities are read from each page's blocks, so a filter like "Screenshots" always
  * shows real examples of that capability.
  */
-export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: string; onClose: () => void }) {
+export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spaceId?: string; onClose: () => void; begin?: 'templates' | AgentPath }) {
   const [spaces, setSpaces] = useState<Space[]>([])
   const [templates, setTemplates] = useState<Template[] | null>(null)
   const [cap, setCap] = useState<string>('All')
   const [q, setQ] = useState('')
   const [spaceId, setSpaceId] = useState(initialSpace ?? '')
   const [busy, setBusy] = useState<string>()
-  const [agent, setAgent] = useState(false)
+  const [agent, setAgent] = useState<AgentPath | null>(begin && begin !== 'templates' ? begin : null)
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -72,7 +72,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
         <div>
           <h2 className="text-title3 font-semibold">{agent ? 'Build with an AI agent' : 'New page'}</h2>
           <p className="mt-0.5 text-footnote text-tertiary">
-            {agent ? 'Your agent writes the HTML. The portal gives it the look and the live APIs.' : 'Start blank, from any page that already works the way you want, or with your AI agent.'}
+            {agent ? 'Devin builds it, or your own agent does. The portal gives it the look and the live APIs.' : 'Start blank, from any page that already works the way you want, or with your AI agent.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -88,7 +88,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
         </div>
       </div>
 
-      {agent ? <AgentKit useLabel="Create page" onUse={fromAgent} onBack={() => setAgent(false)} /> : <>
+      {agent ? <AgentKit spaceId={spaceId} initial={agent} useLabel="Create page" onUse={fromAgent} onBack={() => setAgent(null)} /> : <>
       <div className="flex flex-wrap items-center gap-1.5 px-6 pt-4">
         {caps.map((c) => (
           <button key={c} onClick={() => setCap(c)}
@@ -106,11 +106,11 @@ export function TemplatePicker({ spaceId: initialSpace, onClose }: { spaceId?: s
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white"><Icon name="plus" size={18} strokeWidth={2.2} /></span>
           <span className="text-body font-medium">{busy === 'blank' ? 'Creating…' : 'Blank page'}</span>
         </button>
-        <button onClick={() => setAgent(true)} disabled={!!busy}
+        <button onClick={() => setAgent('devin')} disabled={!!busy}
           className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-stroke px-4 text-secondary transition hover:border-accent hover:bg-accent-tint hover:text-accent">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-surface"><Icon name="sparkle" size={18} /></span>
           <span className="text-body font-medium">Build with an AI agent</span>
-          <span className="text-caption text-tertiary">Get the skill, drop in the HTML</span>
+          <span className="text-caption text-tertiary">Devin, or your own copilot</span>
         </button>
         {templates === null && [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[150px] rounded-xl" />)}
         {shown.map((t) => (

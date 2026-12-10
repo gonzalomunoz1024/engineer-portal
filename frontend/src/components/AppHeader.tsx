@@ -29,7 +29,7 @@ export function AppHeader({
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-5">
         <Link to="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
           <Logo />
-          Engineer Portal
+          Engineering Portal
         </Link>
         <div className="flex-1" />
         <button

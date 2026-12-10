@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { useToast } from '../components/Toast'
-import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/ui/EmptyState'
 import { Icon } from '../components/ui/Icons'
 import { Skeleton } from '../components/ui/Skeleton'
 import { accentTint, accentVar } from '../lib/accent'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
 import { persona } from '../lib/persona'
+import type { NewPageStart } from '../App'
 import type { PageSummary, Space } from '../types'
 import { NotFound } from './NotFound'
 import { Reader } from './Reader'
 
 /** A space: a slim rail of its pages on the left, the page (or the landing page) on the right. */
-export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string) => void }) {
+export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onNewPage: (spaceId?: string, begin?: NewPageStart) => void }) {
   const { space: spaceSlug = '', page: pageSlug } = useParams()
   const [space, setSpace] = useState<Space | null>(null)
   const [pages, setPages] = useState<PageSummary[] | null>(null)
@@ -99,7 +98,7 @@ export function SpaceView({ onCompose, onNewPage }: { onCompose: () => void; onN
         {space && shownSlug ? (
           <Reader key={`${spaceSlug}/${shownSlug}`} spaceSlug={spaceSlug} pageSlug={shownSlug} />
         ) : space && pages ? (
-          <SpaceIndex space={space} pages={published} onNew={newPage} onCompose={onCompose} />
+          <SpaceIndex space={space} pages={published} onNew={(begin) => onNewPage(space.id, begin)} />
         ) : (
           <div className="mx-auto max-w-[720px] space-y-4">
             <Skeleton className="h-12 w-2/3" />
@@ -126,31 +125,40 @@ function RailLink({ to, label, active }: { to: string; label: string; active: bo
   )
 }
 
+function StartCard({ icon, title, hint, onClick }: { icon: 'layers' | 'wand' | 'sparkle'; title: string; hint: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick}
+      className="group flex flex-col items-start gap-3 rounded-xl border border-stroke-light p-5 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-tint text-accent transition group-hover:bg-accent group-hover:text-white"><Icon name={icon} size={18} /></span>
+      <span>
+        <span className="block text-body font-semibold">{title}</span>
+        <span className="mt-0.5 block text-footnote text-secondary">{hint}</span>
+      </span>
+    </button>
+  )
+}
+
 function SpaceIndex({
   space,
   pages,
   onNew,
-  onCompose,
 }: {
   space: Space
   pages: PageSummary[]
-  onNew: () => void
-  onCompose: () => void
+  onNew: (begin: NewPageStart) => void
 }) {
   return (
     <div className="animate-fade-in mx-auto max-w-[720px]">
       <h1 className="text-[40px] leading-tight font-semibold tracking-[-0.03em]">{space.name}</h1>
       {space.tagline && <p className="mt-2 text-title3 text-secondary">{space.tagline}</p>}
       {pages.length === 0 ? (
-        <div className="mt-12 rounded-xl border border-dashed border-stroke p-2">
-          <EmptyState icon="doc" title="No pages yet" message="Start from a live API in the Studio, or describe the page and let Devin draft it." />
-          <div className="flex justify-center gap-2 pb-8">
-            <Button variant="primary" onClick={onNew}>
-              <Icon name="plus" size={15} /> New page
-            </Button>
-            <Button onClick={onCompose}>
-              <Icon name="wand" size={15} /> Draft with Devin
-            </Button>
+        <div className="mt-12">
+          <h2 className="text-title3 font-semibold">Add your first page</h2>
+          <p className="mt-1 text-footnote text-secondary">Pick how you want to start. You can mix all three on one page later.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <StartCard icon="layers" title="Start from a template" hint="Copy a page that already works, or start blank" onClick={() => onNew('templates')} />
+            <StartCard icon="wand" title="Have Devin build it" hint="Describe the page. Devin builds it from your APIs" onClick={() => onNew('devin')} />
+            <StartCard icon="sparkle" title="Use your own AI agent" hint="Copilot or any agent, with the portal skill" onClick={() => onNew('own')} />
           </div>
         </div>
       ) : (

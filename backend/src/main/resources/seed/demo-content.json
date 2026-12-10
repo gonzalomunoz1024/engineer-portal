@@ -1819,6 +1819,99 @@
           }
         }
       ]
+    },
+    {
+      "slug": "identity-and-access",
+      "name": "Identity and access",
+      "tagline": "Sign-in, service accounts and permissions",
+      "icon": "🔑",
+      "accent": "violet",
+      "order": 20,
+      "kind": "team",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "identity-team",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Identity and access",
+            "summary": "How apps sign people in, get service accounts, and ask for permissions.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We run sign-in for every internal app, issue service accounts, and review permission requests.\n\n## Ask us for\n\n- A service account for a new workflow\n- Access to a production resource\n- Help when sign-in fails\n\n## Find us\n\nPost in **#identity-help**. On-call answers within an hour during working hours."
+              },
+              {
+                "type": "callout",
+                "markdown": "Service accounts expire after 90 days. You get a reminder two weeks before.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "data-platform",
+      "name": "Data platform",
+      "tagline": "Databases, caches and streams",
+      "icon": "🗄️",
+      "accent": "teal",
+      "order": 21,
+      "kind": "team",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "platform-data",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Data platform",
+            "summary": "The databases, caches and streams we run, and the workflows that create them.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We own the database, cache and topic workflows. Everything below is live from the workflow registry."
+              },
+              {
+                "type": "table",
+                "title": "Our workflows",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows"
+                },
+                "transform": "$[owner in ['platform-data','platform-streaming']]",
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Workflow"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "consumers",
+                      "label": "Teams using it"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,9 +1,9 @@
 ---
-name: engineer-portal-page
-description: Build an HTML page or widget for the Engineer Portal that matches its look and shows live data from the portal's APIs. Use when someone asks for a portal page, dashboard, or doc section as HTML.
+name: engineering-portal-page
+description: Build an HTML page or widget for the Engineering Portal that matches its look and shows live data from the portal's APIs. Use when someone asks for a portal page, dashboard, or doc section as HTML.
 ---
 
-# Build a page for the Engineer Portal
+# Build a page for the Engineering Portal
 
 You are building one page (or one part of a page) for an engineering documentation portal.
 A person will drop the file you make into the portal, so it must work with no edits.

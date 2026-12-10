@@ -9,6 +9,8 @@ export interface Space {
   accent?: string
   order: number
   landingPageId?: string
+  /** role (a persona) or team (a team's own docs) */
+  kind?: 'role' | 'team'
 }
 
 export interface QuerySpec {

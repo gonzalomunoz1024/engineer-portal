@@ -1,5 +1,6 @@
 package com.engineerportal.composer;
 
+import com.engineerportal.agent.AgentSkill;
 import com.engineerportal.common.NotFoundException;
 import com.engineerportal.config.PortalProperties;
 import com.engineerportal.connections.Connection;
@@ -46,9 +47,12 @@ public class ComposerService {
     private final DevinPort devin;
     private final PortalProperties.Devin settings;
     private final JsonMapper json;
+    private final AgentSkill skill;
 
     public ComposerService(ComposeJobRepository jobs, ConnectionService connections, InvokeService invoke,
-                           ContentService content, DevinPort devin, PortalProperties props, JsonMapper json) {
+                           ContentService content, DevinPort devin, PortalProperties props, JsonMapper json,
+                           AgentSkill skill) {
+        this.skill = skill;
         this.jobs = jobs;
         this.connections = connections;
         this.invoke = invoke;
@@ -67,6 +71,7 @@ public class ComposerService {
             return Mono.error(new IllegalArgumentException("Describe the page you want"));
         if (req.spaceId() == null || req.spaceId().isBlank())
             return Mono.error(new IllegalArgumentException("Pick a space for the page"));
+        if (req.html()) return startHtml(req);
 
         Mono<Connection> conn = req.connectionId() == null || req.connectionId().isBlank()
                 ? Mono.empty() : connections.get(req.connectionId());
@@ -97,13 +102,104 @@ public class ComposerService {
         });
     }
 
+    /**
+     * An HTML page. Devin gets the same skill people hand their own agents, plus the request and a
+     * real sample; without a Devin key the local drafter writes the page from that sample.
+     */
+    Mono<ComposeJob> startHtml(ComposeRequest asked) {
+        Mono<Connection> conn = asked.connectionId() == null || asked.connectionId().isBlank()
+                ? connections.all().next() : connections.get(asked.connectionId());
+        return conn.map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty()).flatMap(c -> {
+            Mono<List<Operation>> ops = c.isPresent() ? connections.operations(c.get().id()).onErrorReturn(List.of()) : Mono.just(List.of());
+            return ops.flatMap(list -> {
+                Operation op = asked.path() != null && !asked.path().isBlank()
+                        ? new Operation("GET", asked.path(), null, null, List.of())
+                        : LocalHtmlDrafter.pick(asked.prompt(), list);
+                ComposeRequest req = new ComposeRequest(asked.prompt(), asked.spaceId(), c.map(Connection::id).orElse(null),
+                        op == null ? null : "GET", op == null ? null : op.path(), asked.params(), "html");
+                Mono<Object> sample = c.isPresent() && op != null
+                        ? invoke.invoke(new InvokeRequest(c.get().id(), "GET", op.path(), asked.params(), null, null, null, true))
+                                .map(r -> r.ok() && r.body() != null ? r.body() : (Object) "")
+                        : Mono.just("");
+                return sample.flatMap(sb -> {
+                    Object body = "".equals(sb) ? null : sb;
+                    Instant now = Instant.now();
+                    if (!settings.configured()) {
+                        String html = LocalHtmlDrafter.html(req.prompt(), req.connectionId(), op, body, json);
+                        return jobs.save(new ComposeJob(null, req, "local", "READY", null, null, null,
+                                htmlPage(LocalDrafter.titleFrom(req.prompt()), null, html), null, null, now, now));
+                    }
+                    return skill.render().flatMap(md -> devin.start("Portal page: " + LocalDrafter.titleFrom(req.prompt()),
+                                    htmlPrompt(md, req, body), htmlSchema()))
+                            .flatMap(s -> jobs.save(new ComposeJob(null, req, "devin", "RUNNING", s.id(), s.url(),
+                                    "working", null, null, null, now, now)))
+                            .onErrorResume(e -> {
+                                log.warn("Devin session failed to start: {}", e.toString());
+                                return jobs.save(new ComposeJob(null, req, "devin", "FAILED", null, null, null, null,
+                                        "Devin could not start a session: " + e.getMessage(), null, now, now));
+                            });
+                });
+            });
+        });
+    }
+
+    static PageContent htmlPage(String title, String summary, String html) {
+        return new PageContent(title == null || title.isBlank() ? "Untitled page" : title, summary, List.of(),
+                List.of(new Block(UUID.randomUUID().toString().substring(0, 8), "html", null, html, null, null, null)));
+    }
+
+    String htmlPrompt(String skillMd, ComposeRequest req, Object sample) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("""
+                You are building one page for Engineering Portal. Follow the skill below exactly. Do not write
+                code in a repository or open pull requests. Your only output is the structured output described
+                at the end: write it as soon as you have a first version, improve it, and set "done": true when finished.
+
+                """);
+        sb.append("## What the author wants\n").append(req.prompt().trim()).append("\n\n");
+        if (req.connectionId() != null && req.path() != null)
+            sb.append("A good starting point is portal.get('").append(req.connectionId()).append("', '").append(req.path())
+                    .append("'), but use any API in the skill that serves the request better.\n\n");
+        if (sample != null)
+            sb.append("## Sample response from GET ").append(req.path()).append("\n```json\n")
+                    .append(truncate(toJson(sample))).append("\n```\n\n");
+        sb.append("## The skill\n\n").append(skillMd).append("\n\n");
+        sb.append("""
+                ## Structured output
+                {"title": "...", "summary": "one sentence", "html": "<!doctype html>...the whole page...", "done": false}
+                """);
+        return sb.toString();
+    }
+
+    static Map<String, Object> htmlSchema() {
+        Map<String, Object> str = Map.of("type", "string");
+        return Map.of("type", "object",
+                "properties", Map.of("title", str, "summary", str, "html", str, "done", Map.of("type", "boolean")),
+                "required", List.of("title", "html"));
+    }
+
+    @SuppressWarnings("unchecked")
+    PageContent parseHtml(Object structured) {
+        Object o = structured;
+        if (o instanceof String s && !s.isBlank()) {
+            try {
+                o = json.readValue(s, Object.class);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        if (!(o instanceof Map<?, ?> m) || !(m.get("html") instanceof String h) || h.isBlank()) return null;
+        return htmlPage(m.get("title") instanceof String t ? t : null, m.get("summary") instanceof String su ? su : null, h);
+    }
+
     /** Reads the job, polling Devin when it is still working. */
     public Mono<ComposeJob> get(String id) {
         return jobs.findById(id).switchIfEmpty(Mono.error(new NotFoundException("Compose job", id))).flatMap(job -> {
             if (!"devin".equals(job.provider()) || !"RUNNING".equals(job.status()) || job.sessionId() == null)
                 return Mono.just(job);
             return devin.state(job.sessionId()).flatMap(st -> {
-                PageContent draft = parse(st.structuredOutput(), job.request().connectionId());
+                PageContent draft = job.request().html() ? parseHtml(st.structuredOutput())
+                        : parse(st.structuredOutput(), job.request().connectionId());
                 boolean complete = draft != null && (FINAL_DEVIN.contains(st.status()) || doneFlag(st.structuredOutput()));
                 String status = complete ? "READY"
                         : "expired".equals(st.status()) || (FINAL_DEVIN.contains(st.status()) && draft == null) ? "FAILED"
@@ -131,7 +227,7 @@ public class ComposerService {
     String prompt(ComposeRequest req, Connection c, List<Operation> ops, Object sample) {
         StringBuilder sb = new StringBuilder();
         sb.append("""
-                You are drafting one page for Engineer Portal, an internal documentation hub where every page is
+                You are drafting one page for Engineering Portal, an internal documentation hub where every page is
                 built from live API calls. Do not write code or open pull requests. Your only output is the
                 structured output described at the end. Write it as soon as you have a first draft, then improve it,
                 and set "done": true when you are finished.

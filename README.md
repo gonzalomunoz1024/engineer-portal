@@ -1,4 +1,4 @@
-# Engineer Portal
+# Engineering Portal
 
 Engineering documentation that stays true, because it is built from live API calls instead of copy and paste.
 
@@ -24,7 +24,8 @@ API lives in code, so adding or changing a page never needs a deploy.
 | **Reader** | Fast pages whose views load live data, with variables in the URL (`?env=prod`), prose with `{{data.path}}` tokens, and a "Was this helpful?" signal. |
 | **Editor** | A writing surface for people who don't code. Click and type, select text for the format bar, press + (or drop an image) to add a block, drag the grip to reorder. Live blocks are set up in a side panel: pick a data source, pick what to show, pick how to show it. Autosaves; Publish when ready. |
 | **Templates** | Every published page is a template. "New page" opens a gallery filtered by capability (steps, screenshots, live table, status grid, chart, reader inputs...); picking one copies its blocks into a new draft. |
-| **Build with an AI agent** | "New page → Build with an AI agent" (or + → HTML on any page). Step 1 hands your agent a skill, `GET /v1/agent/skill`: the portal's look, helper classes, and the live list of APIs it can read. Step 2: drop the HTML file it returns. HTML runs in a sandboxed frame with the portal's design tokens, and reads live data through `portal.get(connection, path)`, which goes through the invoke proxy (GET only, secrets stay on the server). |
+| **Home and team docs** | The home page, Engineering Portal, asks "What do you do?" (role spaces) and lists **Team docs**: any team adds its own space in one step ("Add your team") and starts its first page from a template, with Devin, or with its own AI agent. |
+| **Build with an AI agent** | "New page → Build with an AI agent" (or + → HTML on any page), two ways. **Devin builds it**: describe the page; the composer runs Devin with the agent skill, your APIs and a real sample (`POST /v1/compose` with `format: html`); without a Devin key a local drafter picks the matching API and writes the page. **Your own AI agent**: step 1 hands your agent a skill, `GET /v1/agent/skill`: the portal's look, helper classes, and the live list of APIs it can read. Step 2: drop the HTML file it returns. HTML runs in a sandboxed frame with the portal's design tokens, and reads live data through `portal.get(connection, path)`, which goes through the invoke proxy (GET only, secrets stay on the server). |
 | **Download HTML** | Any page, from the reader or the editor menu, as one self-contained HTML file with its live data as of now. |
 | **Images** | Paste, drop or pick an image; it is stored in Mongo (`/v1/assets`) and referenced from the page's markdown. |
 | **API tools (Studio)** | Three panes: Request, Data, View. Pick an operation from the API's OpenAPI spec, see the response as a tree, click fields to bind them, preview instantly, autosave drafts, publish versions. |

@@ -66,7 +66,7 @@ export async function pageToHtml(root: HTMLElement, title: string, liveUrl: stri
 <body class="bg-surface text-primary">
 <main style="max-width:760px;margin:56px auto;padding:0 24px">
 ${clone.outerHTML}
-<p class="text-footnote text-tertiary" style="margin-top:64px">Snapshot from the Engineer Portal, ${esc(when)}. Live page: <a class="text-accent" href="${esc(liveUrl)}">${esc(liveUrl)}</a></p>
+<p class="text-footnote text-tertiary" style="margin-top:64px">Snapshot from the Engineering Portal, ${esc(when)}. Live page: <a class="text-accent" href="${esc(liveUrl)}">${esc(liveUrl)}</a></p>
 </main>
 </body>
 </html>

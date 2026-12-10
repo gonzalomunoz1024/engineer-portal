@@ -283,6 +283,7 @@ export function Editor() {
             onVariables={(variables) => setContent((c) => (c ? { ...c, variables } : c))}
             onOpenTools={() => openTools(current.id)}
             onClose={() => select(undefined)}
+            spaceId={page.spaceId}
           />
         )}
       </div>

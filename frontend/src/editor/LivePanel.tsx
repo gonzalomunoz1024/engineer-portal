@@ -25,6 +25,7 @@ export function BlockPanel(props: {
   onVariables: (v: Variable[]) => void
   onOpenTools: () => void
   onClose: () => void
+  spaceId?: string
 }) {
   const { block, onChange, onClose } = props
   return (
@@ -37,7 +38,7 @@ export function BlockPanel(props: {
       </div>
       <div className="flex-1 overflow-y-auto p-4">
         {block.type === 'html' ? (
-          <HtmlSettings block={block} onChange={onChange} />
+          <HtmlSettings block={block} onChange={onChange} spaceId={props.spaceId} />
         ) : block.type === 'callout' && !block.query ? (
           <Field label="Kind">
             <div className="grid grid-cols-2 gap-1.5">
@@ -258,7 +259,7 @@ function Status({ run, hasQuery }: { run: ReturnType<typeof useStudioRun>; hasQu
   )
 }
 
-function HtmlSettings({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+function HtmlSettings({ block, onChange, spaceId }: { block: Block; onChange: (b: Block) => void; spaceId?: string }) {
   const [agent, setAgent] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const html = block.markdown ?? ''
@@ -281,7 +282,7 @@ function HtmlSettings({ block, onChange }: { block: Block; onChange: (b: Block) 
         <textarea value={html} onChange={(e) => set(e.target.value)} spellCheck={false}
           placeholder="<h2>Hello</h2>" className="field field-mono h-72 w-full resize-y text-[12px] leading-relaxed" />
       </Field>
-      {agent && <AgentModal onClose={() => setAgent(false)} onUse={(h) => set(h)} />}
+      {agent && <AgentModal spaceId={spaceId} onClose={() => setAgent(false)} onUse={(h) => set(h)} />}
     </div>
   )
 }
