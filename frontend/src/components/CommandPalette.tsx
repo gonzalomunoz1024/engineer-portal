@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
-import type { SearchHit } from '../types'
+import { loadGlossary } from '../lib/glossary'
+import { favourites, recents } from '../lib/shelf'
+import type { LearningPath, SearchHit, TagCount, Term } from '../types'
 import { Icon, type IconName } from './ui/Icons'
 import { Modal, useOverlayClose } from './ui/Overlay'
 
@@ -59,6 +61,15 @@ function PaletteBody({ commands }: { commands: Command[] }) {
   const [searching, setSearching] = useState(false)
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  // small lists the palette matches by itself: the words, the tags and the paths
+  const [terms, setTerms] = useState<Term[]>([])
+  const [tags, setTags] = useState<TagCount[]>([])
+  const [paths, setPaths] = useState<LearningPath[]>([])
+  useEffect(() => {
+    loadGlossary().then(setTerms).catch(() => {})
+    api.tags().then(setTags).catch(() => {})
+    api.paths().then(setPaths).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!q.trim()) {
@@ -105,8 +116,38 @@ function PaletteBody({ commands }: { commands: Command[] }) {
         return typed.every((t) => words.some((w) => w.startsWith(t)))
       })
       .map((c) => ({ key: c.id, group: 'Actions', label: c.label, hint: c.hint, icon: c.icon, run: go(c.run) }))
-    return [...found, ...actions]
-  }, [hits, commands, q, navigate, close])
+    const text = q.trim().toLowerCase()
+    if (!text) {
+      // nothing typed yet: the reader's own pages come first
+      const own = (group: string, icon: IconName, list: ReturnType<typeof favourites>): Item[] =>
+        list.slice(0, 5).map((p) => ({ key: `${group}:${p.id}`, group, label: p.title, hint: p.spaceName, icon, run: go(() => navigate(`/s/${p.spaceSlug}/${p.slug}`)) }))
+      const starred = favourites()
+      const starredIds = new Set(starred.map((p) => p.id))
+      return [...own('Favourites', 'star', starred), ...own('Recently viewed', 'history', recents().filter((p) => !starredIds.has(p.id))), ...actions]
+    }
+    const names = (t: Term) => [t.term, ...t.aliases].map((n) => n.toLowerCase())
+    const word = (t: Term): Item => ({
+      key: `term:${t.id}`,
+      group: 'Glossary',
+      label: t.term,
+      hint: 'What it means',
+      detail: t.meaning,
+      icon: 'book',
+      run: go(() => navigate(`/glossary#${t.id}`)),
+    })
+    // the word itself, typed whole, is answered first: its meaning is right there in the list
+    const exact = terms.filter((t) => names(t).includes(text)).map(word)
+    const near = text.length < 2 ? [] : terms.filter((t) => !names(t).includes(text) && names(t).some((n) => n.split(/\s+/).some((w) => w.startsWith(text)))).slice(0, 3).map((t) => ({ ...word(t), group: 'Related words' }))
+    const tagged: Item[] = text.length < 2 ? [] : tags
+      .filter((t) => t.tag.split(/[\s-]+/).some((w) => w.startsWith(text.replace(/^#/, ''))) || t.tag.startsWith(text.replace(/^#/, '')))
+      .slice(0, 3)
+      .map((t) => ({ key: `tag:${t.tag}`, group: 'Tags', label: t.tag, hint: `${t.pages} ${t.pages === 1 ? 'page' : 'pages'}`, icon: 'tag', run: go(() => navigate(`/tags/${encodeURIComponent(t.tag)}`)) }))
+    const onPaths: Item[] = text.length < 2 ? [] : paths
+      .filter((p) => typed.every((w) => p.title.toLowerCase().split(/[^a-z0-9]+/).some((x) => x.startsWith(w))))
+      .slice(0, 3)
+      .map((p) => ({ key: `path:${p.id}`, group: 'Paths', label: p.title, hint: `${p.steps.length} steps`, icon: 'signpost', run: go(() => navigate(`/paths/${p.slug}`)) }))
+    return [...exact, ...found, ...near, ...tagged, ...onPaths, ...actions]
+  }, [hits, commands, q, navigate, close, terms, tags, paths])
 
   useEffect(() => setActive(0), [q])
 
@@ -136,7 +177,7 @@ function PaletteBody({ commands }: { commands: Command[] }) {
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search pages, products and actions"
+          placeholder="Search pages, products, words and actions"
           className="no-focus-ring flex-1 bg-transparent text-[17px] outline-none placeholder:text-tertiary"
         />
       </div>

@@ -16,7 +16,7 @@ const results = [];
   let refusalExpected = false;
   const watch = (pg) => {
     pg.on('pageerror', e => errors.push('pageerror ' + pg.url() + ' ' + String(e)));
-    pg.on('console', m => m.type() === 'error' && !(refusalExpected && /status of 400/.test(m.text())) && errors.push('console ' + pg.url() + ' ' + m.text()));
+    pg.on('console', m => m.type() === 'error' && !(refusalExpected && /status of 40[04]/.test(m.text())) && errors.push('console ' + pg.url() + ' ' + m.text()));
     // switches file-chooser interception on from the start; without it the first chooser is missed
     pg.on('filechooser', () => {});
   };
@@ -85,7 +85,7 @@ const results = [];
   await claim('Search', 'Search finds pages by words in any order, forgives a typo, and shows the words around a match', async () => {
     await p.keyboard.press('Control+k');
     await p.waitForTimeout(300);
-    const box = p.getByPlaceholder('Search pages, products and actions');
+    const box = p.getByPlaceholder('Search pages, products, words and actions');
     await box.fill('service deploy');
     await p.waitForTimeout(600);
     need(await p.getByRole('dialog').getByText('Deploy your first service with kubectl').isVisible(), 'words in any order not found');
@@ -801,6 +801,465 @@ const results = [];
     for (const t of ['Sandbox guide', 'Payments runbook']) need(!nav.includes(t), 'a draft is shown to readers: ' + t);
     await shot('product-with-pages');
     return '9 pages, made eight different ways; the two imported drafts stay out of sight';
+  });
+
+  // ---------------------------------------------------------------- history, links, diagrams, paths, glossary, tags, shared blocks
+  const spacesNow = (await api('/v1/spaces')).body;
+  const payments = spacesNow.find(s => s.slug === 'payments') || spacesNow[0];
+  const pageNow = async (id) => (await api(`/v1/pages/${id}`)).body;
+  const addBlock = async (what) => {
+    await p.getByRole('button', { name: /^Add a block/ }).last().click();
+    await p.getByPlaceholder('What do you want to add?').fill(what);
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(700);
+  };
+  const openSettings = async () => { await p.getByRole('button', { name: 'Settings', exact: true }).click(); await p.waitForTimeout(700); };
+  const text = (id, markdown) => ({ id, type: 'prose', markdown });
+  let chargeback;
+
+  await claim('History', 'Open any version to see what it changed, word by word; bring it back into the draft with one press (and Undo); readers see nothing until Publish', async () => {
+    const made = (await api('/v1/pages', 'POST', { spaceId: payments.id, title: 'Chargeback rules', summary: 'When a chargeback is ours to fight.' })).body;
+    const first = { ...made.draft, blocks: [text('rules', 'Fight a chargeback within **7 days**. After that the bank decides.'), { id: 'who', type: 'callout', markdown: 'Ask the payments on-call first.', options: { tone: 'info' } }] };
+    await api(`/v1/pages/${made.id}/draft`, 'PUT', { content: first, tags: ['payments', 'how-to'] });
+    await api(`/v1/pages/${made.id}/publish`, 'POST', { note: 'First version' });
+    const second = { ...first, blocks: [text('rules', 'Fight a chargeback within **10 days**. After that the bank decides.'), first.blocks[1], text('why', 'Card schemes changed the window in March.')] };
+    await api(`/v1/pages/${made.id}/draft`, 'PUT', { content: second });
+    chargeback = (await api(`/v1/pages/${made.id}/publish`, 'POST', { note: 'The window is ten days now' })).body;
+    await go(`/edit/${made.id}`);
+    await openSettings();
+    await p.locator('[data-version="2"]').click();
+    await p.locator('[data-diff]').waitFor();
+    const summary = await p.locator('[data-diff-summary]').innerText();
+    need(/1 block changed, 1 added/.test(summary), 'wrong summary of version 2: ' + summary);
+    const gone = (await p.locator('.diff-removed').first().innerText()).trim(), came = (await p.locator('.diff-added').first().innerText()).trim();
+    need(gone === '7' && came === '10', `the changed word is not marked: -${gone} +${came}`);
+    need(!/\*\*/.test(await p.locator('[data-diff]').innerText()), 'the comparison shows Markdown marks');
+    await shot('history-what-changed');
+    await p.getByRole('tab', { name: 'The page then' }).click();
+    await p.waitForTimeout(500);
+    need(/within 10 days/.test(await p.locator('[data-version-sheet]').innerText()), 'the page as it was is not shown');
+    // Escape closes the sheet and leaves the settings open underneath
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(600);
+    need(await p.locator('[data-version-sheet]').count() === 0 && await p.locator('[data-version="1"]').isVisible(), 'Escape did not close just the version');
+    await p.locator('[data-version="1"]').click();
+    await p.locator('[data-diff]').waitFor();
+    await p.getByRole('tab', { name: 'Compared with your draft' }).click();
+    await shot('history-compare-with-draft');
+    await p.locator('[data-restore]').click();
+    await p.waitForTimeout(700);
+    need(await p.getByText('Version 1 is back in your draft').isVisible(), 'no word that the version is back');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(600);
+    need(/within 7 days/.test(await p.locator('main').innerText()), 'the editor does not show the restored words');
+    await shot('history-restored', { wait: 200 });
+    await p.waitForTimeout(1800);
+    let now = await pageNow(made.id);
+    need(/7 days/.test(now.draft.blocks[0].markdown) && now.draft.blocks.length === 2, 'the draft was not restored');
+    need(/10 days/.test(now.published.blocks[0].markdown) && now.version === 2, 'restoring changed what readers see');
+    await p.getByRole('button', { name: 'Undo' }).click();
+    await p.waitForTimeout(2000);
+    now = await pageNow(made.id);
+    need(/10 days/.test(now.draft.blocks[0].markdown) && now.draft.blocks.length === 3, 'Undo did not bring the draft back');
+    const missing = await api(`/v1/pages/${made.id}/versions/9`);
+    need(missing.status === 404, 'a version that does not exist answered ' + missing.status);
+    return 'version 2: "' + summary + '"; restore changed the draft only, and Undo took it back';
+  });
+
+  await claim('Links', 'Rename a page and its old address still opens it; so does the old address of a renamed product', async () => {
+    await go(`/edit/${chargeback.id}`);
+    await openSettings();
+    const address = p.locator('input.field-mono').first();
+    await address.fill('fight-a-chargeback');
+    await p.waitForTimeout(2200);
+    need((await pageNow(chargeback.id)).slug === 'fight-a-chargeback', 'the new address was not saved');
+    await p.locator('[data-old-addresses]').waitFor();
+    need(/\/s\/payments\/chargeback-rules/.test(await p.locator('[data-old-addresses]').innerText()), 'the old address is not listed');
+    await shot('links-old-address-listed');
+    await go('/s/payments/chargeback-rules', 1200);
+    need(new URL(p.url()).pathname === '/s/payments/fight-a-chargeback', 'the old address landed on ' + p.url());
+    need(await p.getByRole('heading', { name: 'Chargeback rules' }).isVisible(), 'the page did not open from its old address');
+    // a product, renamed by API, keeps answering at its old address too
+    const before = (await api('/v1/spaces')).body.find(s => s.id === payments.id);
+    const renamed = await api(`/v1/spaces/${payments.id}`, 'PUT', { ...before, slug: 'payments-platform' });
+    need(renamed.status === 200 && renamed.body.slug === 'payments-platform', 'the product could not be renamed: ' + renamed.status);
+    await go('/s/payments/chargeback-rules', 1200);
+    need(new URL(p.url()).pathname === '/s/payments-platform/fight-a-chargeback', 'after the product was renamed the old address landed on ' + p.url());
+    await go('/s/payments', 1200);
+    need(new URL(p.url()).pathname.startsWith('/s/payments-platform'), 'the product\'s old address landed on ' + p.url());
+    await api(`/v1/spaces/${payments.id}`, 'PUT', { ...before, slug: 'payments' });
+    await go('/s/payments-platform/fight-a-chargeback', 1200);
+    need(new URL(p.url()).pathname === '/s/payments/fight-a-chargeback', 'after renaming back, the address landed on ' + p.url());
+    return 'old page address and old product address both land on the page';
+  });
+
+  await claim('Diagrams', 'A diagram is drawn from a few lines of text, in the editor and for readers; code is coloured by its language', async () => {
+    await go('/s/infrastructure-requests/request-your-first-resource', 1500);
+    await p.locator('[data-diagram] svg').waitFor({ timeout: 20000 });
+    need(/Guardrails check it/.test(await p.locator('[data-diagram]').innerText()), 'the diagram has no labels');
+    await p.locator('[data-diagram]').scrollIntoViewIfNeeded();
+    await shot('diagram-on-a-page');
+    await go('/s/guardrails/write-rego-and-build-opa-bundles', 1200);
+    const coloured = await p.locator('pre .hljs-keyword').count();
+    need(coloured > 0, 'code is not coloured');
+    await p.locator('pre .hljs-keyword').first().scrollIntoViewIfNeeded();
+    await shot('coloured-code');
+    await go(`/edit/${chargeback.id}`);
+    await addBlock('diagram');
+    await p.locator('[data-diagram-editor]').waitFor();
+    await p.locator('[data-diagram-start="Flow"]').click();
+    await p.locator('[data-diagram-editor] svg').waitFor({ timeout: 20000 });
+    const source = p.locator('[data-diagram-editor] textarea');
+    await source.fill('flowchart LR\n  A[Chargeback arrives] --> B{Within 10 days?}\n  B -- yes --> C[Fight it]\n  B -- no --> D[The bank decides]');
+    await p.waitForTimeout(1500);
+    need(/Chargeback arrives/.test(await p.locator('[data-diagram-editor] [data-diagram]').innerText()), 'the drawing did not follow the text');
+    await p.locator('[data-diagram-editor]').scrollIntoViewIfNeeded();
+    await shot('diagram-editor');
+    await source.fill('flowchart LR\n  A[Chargeback arrives] --> ');
+    await p.waitForTimeout(1200);
+    need(await p.locator('[data-diagram-editor] [role="status"]').count() > 0, 'a diagram that cannot be read says nothing');
+    await source.fill('flowchart LR\n  A[Chargeback arrives] --> B{Within 10 days?}\n  B -- yes --> C[Fight it]\n  B -- no --> D[The bank decides]');
+    await p.waitForTimeout(1800);
+    await publish();
+    await go('/s/payments/fight-a-chargeback', 1500);
+    await p.locator('[data-diagram] svg').waitFor({ timeout: 20000 });
+    need(/The bank decides/.test(await p.locator('[data-diagram]').innerText()), 'readers do not see the diagram');
+    return coloured + ' coloured keywords on the Rego page; a diagram written in the editor is drawn for readers';
+  });
+
+  await claim('Glossary', 'A page underlines each glossary word the first time it uses it and shows the meaning on hover; anyone can add a word', async () => {
+    await go('/s/infrastructure-requests/request-your-first-resource', 1500);
+    const marked = await p.locator('.term').allInnerTexts();
+    need(marked.length >= 3 && new Set(marked.map(m => m.toLowerCase())).size === marked.length, 'words are not underlined once each: ' + marked.join(','));
+    const word = p.locator('.term').first();
+    await word.hover();
+    await p.locator('[data-term-card]').waitFor();
+    await p.waitForTimeout(300);
+    const card = await p.locator('[data-term-card]').boundingBox(), at = await word.boundingBox();
+    need(Math.abs(card.x - at.x) < 4 && card.y > at.y && card.y - (at.y + at.height) < 16, `the meaning is not next to the word: card ${Math.round(card.x)},${Math.round(card.y)} word ${Math.round(at.x)},${Math.round(at.y)}`);
+    need((await p.locator('[data-term-card]').innerText()).length > 40, 'the card has no meaning in it');
+    await shot('glossary-hover', { wait: 200 });
+    await go('/glossary');
+    await p.locator('[data-new-term]').click();
+    const form = p.locator('[data-term-form]');
+    await form.locator('input').first().fill('Chargeback');
+    await form.locator('textarea').first().fill('A payment the card holder disputed with their bank. We have ten days to answer.');
+    await form.locator('button[type=submit]').click();
+    await p.waitForTimeout(900);
+    need(await p.getByText('A payment the card holder disputed').isVisible(), 'the new word is not in the glossary');
+    await shot('glossary');
+    const twice = await api('/v1/glossary', 'POST', { term: 'chargeback', meaning: 'Again.' });
+    need(twice.status === 400 && /already in the glossary/.test(JSON.stringify(twice.body)), 'the same word was accepted twice: ' + twice.status);
+    await go('/s/payments/fight-a-chargeback', 1500);
+    need((await p.locator('.term').allInnerTexts()).some(t => /chargeback/i.test(t)), 'the new word is not underlined on a page that uses it');
+    return marked.length + ' words underlined on the sample page (' + marked.join(', ') + '); a new word works at once';
+  });
+
+  await claim('Tags', 'Tags gather pages from every product; an author adds them in the page settings', async () => {
+    await go('/tags/how-to', 1200);
+    const groups = await p.locator('[data-tag-group]').count();
+    need(groups >= 2, 'the tag shows pages from ' + groups + ' product(s)');
+    await shot('tag-page', { full: true });
+    await go(`/edit/${chargeback.id}`);
+    await openSettings();
+    const field = p.locator('[data-tags-field]');
+    await field.locator('input').fill('Disputes');
+    await field.locator('input').press('Enter');
+    await field.locator('[data-suggest-tag]').first().click();
+    await p.waitForTimeout(400);
+    await field.scrollIntoViewIfNeeded();
+    await shot('tags-in-settings');
+    await p.waitForTimeout(1800);
+    const saved = (await pageNow(chargeback.id)).tags;
+    need(saved.includes('disputes') && saved.length === 4, 'tags were not saved: ' + saved.join(','));
+    await go('/tags/disputes', 1200);
+    need(await p.getByRole('link', { name: /Chargeback rules/ }).first().isVisible(), 'the page is not on its new tag');
+    await go('/s/payments/fight-a-chargeback', 1200);
+    await p.locator('[data-page-tags] a', { hasText: 'disputes' }).click();
+    await p.waitForURL(/\/tags\/disputes/);
+    await go('/');
+    need(await p.locator('[data-home-tags] [data-tag]').count() >= 5, 'the home page does not offer the tags');
+    return 'how-to gathers pages from ' + groups + ' products; a tag typed in settings is live at once';
+  });
+
+  await claim('Move', 'Move a page to another product from its settings; its old address still opens it', async () => {
+    const guardrails = spacesNow.find(s => s.slug === 'guardrails');
+    await go(`/edit/${chargeback.id}`);
+    await openSettings();
+    await p.locator('[data-move-page]').selectOption(guardrails.id);
+    await p.waitForTimeout(500);
+    await shot('move-ask');
+    await p.getByRole('button', { name: 'Move', exact: true }).click();
+    await p.waitForTimeout(1200);
+    need(await p.getByText(/Moved to Guardrails\. Its old address still opens it/).isVisible(), 'no word that the page moved');
+    need((await pageNow(chargeback.id)).spaceId === guardrails.id, 'the page did not move');
+    await go('/s/payments/fight-a-chargeback', 1200);
+    need(new URL(p.url()).pathname === '/s/guardrails/fight-a-chargeback', 'the old address landed on ' + p.url());
+    await go('/s/payments/chargeback-rules', 1200);
+    need(new URL(p.url()).pathname === '/s/guardrails/fight-a-chargeback', 'the first address landed on ' + p.url());
+    await shot('move-landed');
+    // and back, so the products are as they were for the rest of the run
+    const back = await api(`/v1/pages/${chargeback.id}/move`, 'POST', { spaceId: payments.id });
+    need(back.status === 200 && back.body.slug === 'fight-a-chargeback', 'moving back failed: ' + back.status);
+    return 'both earlier addresses land on the page in its new product';
+  });
+
+  await claim('Preview', 'A preview link shows a draft to a reviewer before it is published, and stops working when it is turned off', async () => {
+    const made = (await api('/v1/pages', 'POST', { spaceId: payments.id, title: 'Refund limits for 2027' })).body;
+    await api(`/v1/pages/${made.id}/draft`, 'PUT', { content: { ...made.draft, blocks: [text('a', 'From January a refund over 500 needs a second person.')] } });
+    await go(`/edit/${made.id}`);
+    await p.getByRole('button', { name: 'More' }).click();
+    await p.getByText('Copy a preview link').click();
+    await p.waitForTimeout(900);
+    const url = await p.evaluate(() => navigator.clipboard.readText());
+    need(/\/preview\/[\w-]{20,}$/.test(url), 'no preview link on the clipboard: ' + url);
+    need((await api(`/v1/pages/${made.id}`)).body.published == null, 'the page was published by sharing a preview');
+    const reviewer = await ctx.newPage(); watch(reviewer);
+    await reviewer.goto(url, { waitUntil: 'networkidle' });
+    await reviewer.waitForTimeout(900);
+    const seen = await reviewer.locator('main').innerText();
+    need(/Draft preview/.test(seen) && /a second person/.test(seen), 'the reviewer does not see the draft: ' + seen.slice(0, 80));
+    need(!/Was this helpful/.test(seen), 'a preview asks for a vote');
+    await reviewer.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-preview-for-a-reviewer.png` });
+    const direct = await api('/v1/spaces/payments/pages/refund-limits-for-2027');
+    need(direct.status === 404, 'the unpublished page can be read without the link: ' + direct.status);
+    await openSettings();
+    await p.locator('[data-preview-link]').scrollIntoViewIfNeeded();
+    await shot('preview-link-in-settings');
+    await p.locator('[data-stop-preview]').click();
+    await p.waitForTimeout(700);
+    refusalExpected = true;
+    await reviewer.reload({ waitUntil: 'networkidle' });
+    await reviewer.waitForTimeout(700);
+    refusalExpected = false;
+    need(!/a second person/.test(await reviewer.locator('body').innerText()), 'the link still opens the draft after it was turned off');
+    await reviewer.close();
+    await api(`/v1/pages/${made.id}`, 'DELETE');
+    return 'the reviewer read the draft; the link died when it was turned off';
+  });
+
+  await claim('Shared blocks', 'Write a block once and show it on many pages; change it in one place and every page follows, without publishing them again', async () => {
+    const used = (await api('/v1/shared')).body.find(s => s.id === 'still-stuck');
+    need(used && used.usedOn.length >= 2, 'the sample shared block is not on two pages');
+    await go(`/edit/${chargeback.id}`);
+    await addBlock('shared');
+    await p.locator('[data-shared-picker]').waitFor();
+    await shot('shared-picker');
+    await p.locator('[data-pick-shared="still-stuck"]').click();
+    await p.locator('[data-shared-block]').waitFor();
+    await p.locator('[data-shared-block]').scrollIntoViewIfNeeded();
+    await shot('shared-on-the-page');
+    await p.locator('[data-edit-shared]').click();
+    const sheet = p.locator('[data-shared-editor]');
+    await sheet.waitFor();
+    await sheet.locator('.tiptap').click();
+    await p.keyboard.press('Control+End');
+    await p.keyboard.type(' They answer within 15 minutes.');
+    await shot('shared-edit-once');
+    await sheet.locator('[data-save-shared]').click();
+    await p.waitForTimeout(1200);
+    // a page that was published long ago, and is not published again, already shows the new words
+    await go('/s/infrastructure-requests/troubleshoot-a-failed-request', 1500);
+    need(/They answer within 15 minutes/.test(await p.locator('main').innerText()), 'a page that shows the block did not follow the change');
+    await p.getByText('They answer within 15 minutes').scrollIntoViewIfNeeded();
+    await shot('shared-everywhere');
+    const refused = await api('/v1/shared/still-stuck', 'DELETE');
+    need(refused.status === 400 && /Take it off or detach it/.test(JSON.stringify(refused.body)), 'a block still in use could be deleted: ' + refused.status);
+    // any block of words can become one
+    await go(`/edit/${chargeback.id}`);
+    const handle = p.locator('button[aria-label="Drag to move, click for options"]').nth(1);
+    await handle.click({ force: true });
+    await p.getByText('Share across pages').click();
+    await p.waitForTimeout(1200);
+    const all = (await api('/v1/shared')).body;
+    need(all.some(s => /payments on-call/.test(s.name)), 'the callout did not become a shared block: ' + all.map(s => s.name).join(' ; '));
+    const found = (await api('/v1/search?q=' + encodeURIComponent('within 15 minutes'))).body;
+    need(found.some(h => h.title === 'Troubleshoot a failed request'), 'search does not find the words of a shared block');
+    return 'changed once, seen on ' + used.usedOn.length + ' published pages at once; deleting it while in use is refused';
+  });
+
+  await claim('API reference', 'One press makes a reference page from an API\'s OpenAPI document: every operation, its fields, an example, and Try it', async () => {
+    await go('/hub?tab=connections');
+    await p.locator('[data-reference-page]').first().click();
+    await p.locator('[data-reference-form]').waitFor();
+    await shot('reference-which-product');
+    await p.locator('[data-reference-in="payments"]').click();
+    await p.waitForURL(/\/edit\//);
+    await p.locator('[data-api-reference]').waitFor({ timeout: 10000 });
+    await p.waitForTimeout(1800);
+    await publish();
+    const made = (await api('/v1/pages')).body.find(x => x.spaceId === payments.id && / reference$/.test(x.title));
+    need(made && made.published && made.tags.includes('reference'), 'the reference page was not created');
+    await go('/s/payments/' + made.slug, 1500);
+    const ops = await p.locator('[data-operation]').count();
+    need(ops >= 25, 'only ' + ops + ' operations listed');
+    await p.locator('[data-operation="POST /requests"] button').first().click();
+    await p.waitForTimeout(500);
+    const post = await p.locator('[data-operation="POST /requests"]').innerText();
+    need(/required/.test(post) && /resourceType|type/.test(post), 'the fields of the body are not shown');
+    await p.locator('[data-operation="POST /requests"]').scrollIntoViewIfNeeded();
+    await shot('reference-operation');
+    await p.locator('[data-operation="GET /suites"] button').first().click();
+    await p.waitForTimeout(400);
+    await p.locator('[data-operation="GET /suites"] [data-try-it] button', { hasText: 'Try it' }).click();
+    await p.waitForTimeout(1500);
+    need(/200/.test(await p.locator('[data-operation="GET /suites"] [data-try-it]').innerText()), 'Try it did not answer');
+    await shot('reference-try-it');
+    await p.getByPlaceholder(/^Find one of \d+ operations/).fill('exemption');
+    await p.waitForTimeout(400);
+    const few = await p.locator('[data-operation]').count();
+    need(few > 0 && few < ops, 'the filter did not narrow the list: ' + few);
+    return ops + ' operations from the document; Try it answered 200; "exemption" narrows to ' + few;
+  });
+
+  await claim('Paths', 'An onboarding path walks a new joiner through pages in order and remembers how far they got', async () => {
+    await go('/paths');
+    need(await p.locator('[data-path-card]').count() >= 2, 'the sample paths are missing');
+    await shot('paths');
+    await go('/paths/new-to-the-platform');
+    const steps = await p.locator('[data-path-step]').count();
+    need(steps === 6, 'expected 6 steps, saw ' + steps);
+    await shot('path', { full: true });
+    await p.locator('[data-path-start]').click();
+    await p.waitForURL(/on-path=new-to-the-platform/);
+    await p.locator('[data-path-bar]').waitFor();
+    need(/Step 1 of 6/.test(await p.locator('[data-path-bar]').innerText()), 'the step does not say where you are');
+    await p.locator('[data-path-next]').scrollIntoViewIfNeeded();
+    await shot('path-step');
+    await p.locator('[data-path-next] button').first().click();
+    await p.waitForTimeout(1200);
+    need(/Step 2 of 6/.test(await p.locator('[data-path-bar]').innerText()), 'Done did not lead to step 2');
+    await go('/paths/new-to-the-platform');
+    need(/1 of 6/.test(await p.locator('[data-path-progress]').innerText()), 'progress was not kept: ' + await p.locator('[data-path-progress]').innerText());
+    await go('/');
+    need(/1 of 6/.test(await p.locator('[data-home-paths]').innerText()), 'the home page does not show the progress');
+    // anyone can make one
+    await go('/paths');
+    await p.locator('[data-new-path]').click();
+    await p.getByPlaceholder('Your first week').fill('Payments in a week');
+    await p.getByRole('button', { name: 'Create and add pages' }).click();
+    await p.locator('[data-path-editor]').waitFor();
+    await p.locator('[data-path-editor]').getByPlaceholder(/Find a page/).fill('refund');
+    await p.locator('[data-add-step]').first().click();
+    await p.locator('[data-path-editor]').getByPlaceholder(/Find a page/).fill('chargeback');
+    await p.locator('[data-add-step]').first().click();
+    await p.waitForTimeout(300);
+    await shot('path-editor');
+    await p.locator('[data-path-editor]').getByRole('button', { name: 'Save path' }).click();
+    await p.waitForTimeout(900);
+    const mine = (await api('/v1/paths')).body.find(x => x.title === 'Payments in a week');
+    need(mine && mine.steps.length === 2, 'the new path was not saved with its two steps');
+    return '6 steps, progress kept in this browser; a new path with 2 steps made in the portal';
+  });
+
+  await claim('Your pages', 'Star a page and it waits on your home page; the pages you opened last are there too', async () => {
+    await go('/s/payments/fight-a-chargeback', 1200);
+    await p.locator('[data-favourite]').click();
+    await p.waitForTimeout(300);
+    need(/In favourites/.test(await p.locator('[data-favourite]').innerText()), 'the star did not take');
+    await go('/');
+    const mine = p.locator('[data-your-pages]');
+    await mine.waitFor();
+    const shelves = await mine.locator('[data-shelf]').count();
+    const all = await mine.innerText();
+    need(shelves === 2 && /Your favourites/.test(all) && /Recently viewed/.test(all), 'the two lists are not on the home page');
+    need(/Chargeback rules/.test(await mine.locator('[data-shelf]').first().innerText()), 'the starred page is not in favourites');
+    await shot('home-your-pages');
+    await p.keyboard.press('Control+k');
+    await p.waitForTimeout(400);
+    need(/Favourites/i.test(await p.getByRole('dialog').innerText()), 'search does not start with your own pages');
+    await shot('search-your-pages');
+    await p.keyboard.type('OPA');
+    await p.waitForTimeout(800);
+    const first = await p.getByRole('dialog').locator('[data-idx="0"]').innerText();
+    need(/Open Policy Agent, the engine that runs guardrails/.test(first), 'search does not answer with the meaning of a word: ' + first.slice(0, 60));
+    await shot('search-a-word');
+    await p.keyboard.press('Control+a');
+    await p.keyboard.type('disputes');
+    await p.waitForTimeout(800);
+    need(/Tags/i.test(await p.getByRole('dialog').innerText()), 'search does not find a tag');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(400);
+    await go('/s/payments/fight-a-chargeback', 1000);
+    await p.locator('[data-favourite]').click();
+    await go('/');
+    need(!/Your favourites/.test(await p.locator('main').innerText()), 'the page is still in favourites after the star was taken off');
+    return 'favourites and recently viewed on the home page and at the top of search; search answers "OPA" with its meaning';
+  });
+
+  await claim('AI', 'An AI-built HTML page gets the portal\'s features from plain HTML: coloured code, diagrams, glossary words, shared blocks, tags, and links that open in the portal', async () => {
+    const skill = await fetch(API + '/v1/agent/skill').then(r => r.text());
+    for (const part of ['class="language-', '<pre class="mermaid">', 'data-portal-shared="still-stuck"', '<meta name="keywords"', 'portal.reference(', '**Guardrail**', '/s/guardrails/build-suites', 'In use now:'])
+      need(skill.includes(part), 'the skill does not mention ' + part);
+    need(!/\{\{(apis|shared|glossary|tags|pages)\}\}/.test(skill), 'a list in the skill was not filled in');
+    const html = `<!doctype html><html><head><title>Guardrail cheat sheet</title>
+<meta name="description" content="What a guardrail checks, on one screen.">
+<meta name="keywords" content="Guardrails, cheat sheet">
+</head><body>
+<h2>How a request is checked</h2>
+<p>Every request passes each guardrail in its suite before a workflow runs. OPA decides, and Rego says how.</p>
+<pre class="mermaid">
+flowchart LR
+  A[You ask for a resource] --> B{Guardrails pass?}
+  B -- yes --> C[The workflow builds it]
+  B -- no --> D[You see what to fix]
+</pre>
+<h2>A policy, in Rego</h2>
+<pre><code class="language-rego">package guardrails.s3
+
+# Buckets must be encrypted
+deny contains msg if {
+  not input.encrypted
+  msg := "Turn on encryption"
+}</code></pre>
+<h2>The API behind it</h2>
+<p class="muted" id="ref">Loading…</p>
+<div data-portal-shared="still-stuck"></div>
+<p>Next: <a id="next" href="/s/guardrails/build-suites">Build a suite</a></p>
+<script>
+portal.reference('demo-platform').then(function (r) {
+  var n = r.groups.reduce(function (a, g) { return a + g.operations.length }, 0)
+  document.getElementById('ref').textContent = r.title + ' has ' + n + ' operations.'
+})
+</script></body></html>`;
+    fs.writeFileSync(`${out}/cheat-sheet.html`, html);
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /Use your own AI agent/ }).click();
+    await p.locator('input[type=file]').setInputFiles(`${out}/cheat-sheet.html`);
+    await p.waitForTimeout(2200);
+    await p.getByRole('dialog').getByRole('button', { name: 'Create page' }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.waitForTimeout(1500);
+    await publish();
+    const made = await pageByTitle('Guardrail cheat sheet');
+    need(made && made.tags.join(',') === 'guardrails,cheat sheet', 'the tags in the page\'s head were not taken: ' + (made && made.tags));
+    need(made.summary === 'What a guardrail checks, on one screen.', 'the summary in the page\'s head was not taken');
+    await go('/s/payments/guardrail-cheat-sheet', 1500);
+    const f = p.frameLocator('iframe').first();
+    await f.locator('.diagram svg').waitFor({ timeout: 20000 });
+    await f.locator('code.hljs .hljs-keyword').first().waitFor();
+    await f.locator('[data-portal-shared] .callout').waitFor();
+    await p.waitForTimeout(800);
+    const words = await f.locator('.term').allInnerTexts();
+    need(words.length >= 4, 'glossary words are not underlined in the page: ' + words.join(','));
+    need(/You see what to fix/.test(await f.locator('.diagram').innerText()), 'the diagram is not drawn');
+    const box = await f.locator('.diagram svg').evaluate((svg) => {
+      // every label fits its shape: nothing is cut off
+      return [...svg.querySelectorAll('foreignObject')].every((o) => { const d = o.firstElementChild; return !d || d.scrollWidth <= o.getBoundingClientRect().width + 1; });
+    });
+    need(box, 'a label in the diagram is cut off');
+    need(/has 30 operations/.test(await f.locator('#ref').innerText()), 'portal.reference gave nothing');
+    need(/They answer within 15 minutes/.test(await f.locator('[data-portal-shared]').innerText()), 'the shared block is not the one every page shows');
+    await shot('ai-html-page', { full: true });
+    await f.locator('.term').first().hover();
+    await f.locator('.term-card').waitFor();
+    await shot('ai-html-word', { wait: 300 });
+    need((await api('/v1/shared')).body.find(s => s.id === 'still-stuck').usedOn.some(u => u.title === 'Guardrail cheat sheet'), 'the shared block does not know this page shows it');
+    await f.locator('#next').click();
+    await p.waitForURL(/\/s\/guardrails\/build-suites/);
+    return 'tags and summary came from the page\'s head; ' + words.length + ' words explained; the link opened ' + new URL(p.url()).pathname;
   });
 
   // ---------------------------------------------------------------- phone and dark

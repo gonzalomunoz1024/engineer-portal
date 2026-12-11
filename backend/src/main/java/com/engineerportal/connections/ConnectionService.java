@@ -57,8 +57,41 @@ public class ConnectionService {
         return get(id).flatMap(c -> {
             if (c.openApiPath() == null || c.openApiPath().isBlank()) return Mono.just(List.<Operation>of());
             return invoke.invoke(new InvokeRequest(c.id(), "GET", c.openApiPath(), null, null, null, null, true))
-                    .map(r -> r.ok() ? parse(r.body()) : List.<Operation>of());
+                    .map(r -> r.ok() ? parse(document(r.body())) : List.<Operation>of());
         });
+    }
+
+    /**
+     * The API's whole reference, read from its OpenAPI document as it is right now. Says why in plain
+     * words when there is nothing to read.
+     */
+    public Mono<ApiReference> reference(String id) {
+        return get(id).flatMap(c -> {
+            if (c.openApiPath() == null || c.openApiPath().isBlank())
+                return Mono.error(new IllegalArgumentException(c.name()
+                        + " names no OpenAPI document. Add its path or address to the connection in the Hub."));
+            return invoke.invoke(new InvokeRequest(c.id(), "GET", c.openApiPath(), null, null, null, null, true))
+                    .flatMap(r -> {
+                        if (!r.ok()) return Mono.error(new IllegalArgumentException("The OpenAPI document of "
+                                + c.name() + " did not load" + (r.status() > 0 ? " (" + r.status() + ")" : "") + "."));
+                        ApiReference ref = ApiReference.from(document(r.body()));
+                        if (ref.groups().isEmpty()) return Mono.error(new IllegalArgumentException(
+                                "The document at " + c.openApiPath() + " lists no operations. Is it an OpenAPI document?"));
+                        return Mono.just(ref.title() != null ? ref
+                                : new ApiReference(c.name(), ref.version(), ref.description(), ref.groups()));
+                    });
+        });
+    }
+
+    /** An OpenAPI document as a map. One written in YAML arrives as text and is parsed here. */
+    static Object document(Object body) {
+        if (!(body instanceof String text) || text.isBlank()) return body;
+        try {
+            return new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(
+                    new org.yaml.snakeyaml.LoaderOptions())).load(text);
+        } catch (RuntimeException e) {
+            return body;
+        }
     }
 
     public Mono<InvokeResult> test(String id) {

@@ -1,8 +1,22 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { formatValue, getPath } from './data'
+import { escapeHtml, highlight } from './highlight'
 
 marked.setOptions({ gfm: true, breaks: false })
+
+// Fenced code is coloured as it is rendered. A fence named "mermaid" is a diagram: it is marked
+// here and drawn by whoever shows the page (see views/Diagram).
+marked.use({
+  renderer: {
+    code({ text, lang }) {
+      const name = (lang ?? '').trim().split(/\s+/)[0].toLowerCase()
+      if (name === 'mermaid') return `<pre data-mermaid="1"><code>${escapeHtml(text)}</code></pre>\n`
+      const { html, language } = highlight(text, name)
+      return `<pre><code class="hljs${language ? ` language-${language}` : ''}">${html}</code></pre>\n`
+    },
+  },
+})
 
 // a link that opens a new tab never hands that tab a way back to this page
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -10,10 +24,6 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 })
 
 const TOKEN = /\{\{\s*(data|vars)\.([^}\s]+)\s*}}/g
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-}
 
 /**
  * Markdown to safe HTML. {{data.path}} inserts a live value from the block's data and

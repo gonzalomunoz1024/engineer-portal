@@ -12,7 +12,7 @@ class PageRulesTest {
     private static Page page(String slug, String title, boolean published, LocalDate reviewBy) {
         PageContent c = new PageContent(title, null, List.of(), List.of());
         return new Page("p1", "s1", slug, null, 100, "Payments team", reviewBy, c, published ? c : null,
-                published ? 1 : 0, Instant.now(), published ? Instant.now() : null, 0);
+                published ? 1 : 0, Instant.now(), published ? Instant.now() : null, 0, List.of());
     }
 
     @Test

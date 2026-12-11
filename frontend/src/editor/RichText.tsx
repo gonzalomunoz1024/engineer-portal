@@ -4,11 +4,18 @@ import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { createLowlight } from 'lowlight'
+import { LANGUAGES } from '../lib/highlight'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, type IconName } from '../components/ui/Icons'
 import { cx } from '../lib/cx'
 import type { StartAs } from './inserts'
 import { isImage, uploadImage } from './uploads'
+
+// code is coloured while it is written, with the same languages and colours readers get
+const lowlight = createLowlight(LANGUAGES)
+lowlight.registerAlias({ bash: ['sh', 'shell', 'zsh'], javascript: ['js'], typescript: ['ts'], python: ['py'], yaml: ['yml'], xml: ['html'] })
 
 /**
  * Text that edits right where it reads. Stored as markdown, so the reader, search and the
@@ -55,7 +62,8 @@ export function RichText({
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true } }),
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true }, codeBlock: false }),
+      CodeBlockLowlight.configure({ lowlight }),
       Image,
       Placeholder.configure({ placeholder }),
       Markdown,

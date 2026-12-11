@@ -1,20 +1,28 @@
 import type {
+  ApiReference,
+  Block,
   ComposeJob,
   Connection,
   Imported,
   InvokeResult,
+  LearningPath,
+  OldLink,
   Operation,
   Page,
   PageContent,
   PageFreshness,
   PageSummary,
   PageVersion,
+  PageVersionFull,
   QuerySpec,
   ReaderPage,
   SearchHit,
+  SharedBlock,
   Space,
   TableSuggestion,
+  TagCount,
   Template,
+  Term,
 } from '../types'
 
 export class ApiError extends Error {
@@ -51,6 +59,12 @@ const put = <T>(url: string, body: unknown) => call<T>('PUT', url, body)
 const del = (url: string) => call<void>('DELETE', url)
 const enc = encodeURIComponent
 
+export interface SavePath {
+  title: string
+  summary?: string
+  steps: { pageId: string; note?: string }[]
+}
+
 export const api = {
   spaces: () => get<Space[]>('/v1/spaces'),
   space: (slug: string) => get<Space>(`/v1/spaces/${enc(slug)}`),
@@ -68,10 +82,39 @@ export const api = {
     post<Page>('/v1/pages', req),
   saveDraft: (
     id: string,
-    req: { content: PageContent; section?: string; order?: number; owner?: string; reviewBy?: string; slug?: string },
+    req: { content: PageContent; section?: string; order?: number; owner?: string; reviewBy?: string; slug?: string; tags?: string[] },
   ) => put<Page>(`/v1/pages/${enc(id)}/draft`, req),
   publish: (id: string, note?: string) => post<Page>(`/v1/pages/${enc(id)}/publish`, { note }),
   versions: (id: string) => get<PageVersion[]>(`/v1/pages/${enc(id)}/versions`),
+  /** one version with the page as it was published then */
+  version: (id: string, version: number) => get<PageVersionFull>(`/v1/pages/${enc(id)}/versions/${version}`),
+  /** the addresses that still open a page after it was renamed or moved */
+  addresses: (id: string) => get<OldLink[]>(`/v1/pages/${enc(id)}/addresses`),
+  movePage: (id: string, spaceId: string) => post<Page>(`/v1/pages/${enc(id)}/move`, { spaceId }),
+  /** a draft's preview link, if it has one */
+  previewLink: (id: string) => get<{ token: string } | undefined>(`/v1/pages/${enc(id)}/preview`),
+  sharePreview: (id: string) => post<{ token: string }>(`/v1/pages/${enc(id)}/preview`),
+  stopPreview: (id: string) => del(`/v1/pages/${enc(id)}/preview`),
+  /** what the holder of a preview link sees: the draft as it is now */
+  preview: (token: string) => get<ReaderPage>(`/v1/preview/${enc(token)}`),
+  tags: () => get<TagCount[]>('/v1/tags'),
+
+  glossary: () => get<Term[]>('/v1/glossary'),
+  createTerm: (t: Partial<Term>) => post<Term>('/v1/glossary', t),
+  updateTerm: (t: Term) => put<Term>(`/v1/glossary/${enc(t.id)}`, t),
+  deleteTerm: (id: string) => del(`/v1/glossary/${enc(id)}`),
+
+  paths: () => get<LearningPath[]>('/v1/paths'),
+  path: (slugOrId: string) => get<LearningPath>(`/v1/paths/${enc(slugOrId)}`),
+  createPath: (p: SavePath) => post<LearningPath>('/v1/paths', p),
+  updatePath: (id: string, p: SavePath) => put<LearningPath>(`/v1/paths/${enc(id)}`, p),
+  deletePath: (id: string) => del(`/v1/paths/${enc(id)}`),
+
+  sharedBlocks: () => get<SharedBlock[]>('/v1/shared'),
+  sharedBlock: (id: string) => get<SharedBlock>(`/v1/shared/${enc(id)}`),
+  createShared: (block: Block, name?: string) => post<SharedBlock>('/v1/shared', { name, block }),
+  updateShared: (id: string, block: Block, name?: string) => put<SharedBlock>(`/v1/shared/${enc(id)}`, { name, block }),
+  deleteShared: (id: string) => del(`/v1/shared/${enc(id)}`),
   deletePage: (id: string) => del(`/v1/pages/${enc(id)}`),
   feedback: (id: string, helpful: boolean, comment?: string) =>
     post(`/v1/pages/${enc(id)}/feedback`, { helpful, comment }),
@@ -82,6 +125,8 @@ export const api = {
   updateConnection: (c: Connection) => put<Connection>(`/v1/connections/${enc(c.id)}`, c),
   deleteConnection: (id: string) => del(`/v1/connections/${enc(id)}`),
   operations: (id: string) => get<Operation[]>(`/v1/connections/${enc(id)}/operations`),
+  /** the API's whole reference, read from its OpenAPI document as it is now */
+  reference: (id: string) => get<ApiReference>(`/v1/connections/${enc(id)}/reference`),
   testConnection: (id: string) => post<InvokeResult>(`/v1/connections/${enc(id)}/test`),
 
   /** authoring tools: run a request that is still being written */

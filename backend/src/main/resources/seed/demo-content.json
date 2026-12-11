@@ -8,6 +8,19 @@
       "openApiPath": "/openapi.json"
     }
   ],
+  "shared": [
+    {
+      "id": "still-stuck",
+      "name": "Still stuck? Page the on-call",
+      "block": {
+        "type": "callout",
+        "markdown": "Still stuck? Page the on-call of the workflow that failed. It is listed under Workflows, [Support model and on-call](/s/workflows/support-model-and-on-call).",
+        "options": {
+          "tone": "info"
+        }
+      }
+    }
+  ],
   "spaces": [
     {
       "slug": "infrastructure-requests",
@@ -24,6 +37,9 @@
           "order": 0,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started"
+          ],
           "content": {
             "title": "Infrastructure requests",
             "summary": "Everything an app team needs to get infrastructure through guardrails.",
@@ -79,6 +95,10 @@
           "order": 1,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started",
+            "how-to"
+          ],
           "content": {
             "title": "Request your first resource",
             "summary": "Pick a resource type, send one request, and get a working resource in minutes.",
@@ -86,6 +106,11 @@
               {
                 "type": "prose",
                 "markdown": "Every resource is created by a **workflow** that a provider team owns. You send a request, guardrails check it, and the workflow builds it. You never touch the cloud console.\n\n1. Pick a resource type below.\n2. Fill in the request form in the platform console.\n3. Watch it on **Track your requests**. Most finish in a few minutes."
+              },
+              {
+                "type": "diagram",
+                "title": "How a request travels",
+                "markdown": "flowchart LR\n  you([You send a request]) --> check{Guardrails check it}\n  check -- passes --> build[The workflow builds it]\n  check -- denied --> fix[Fix it, or ask for an exemption]\n  fix --> you\n  build --> ready([Your resource is ready])"
               },
               {
                 "type": "table",
@@ -136,6 +161,9 @@
           "order": 2,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "how-to"
+          ],
           "content": {
             "title": "Track your requests",
             "summary": "Every request your team has sent, and where each one is right now.",
@@ -242,6 +270,9 @@
           "order": 3,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "how-to"
+          ],
           "content": {
             "title": "Change, delete, or retry a resource",
             "summary": "Resources change through new requests, never by hand, so they stay compliant.",
@@ -289,6 +320,12 @@
                   ]
                 },
                 "transform": "$[status in ['failed','blocked']]"
+              },
+              {
+                "type": "shared",
+                "options": {
+                  "sharedId": "still-stuck"
+                }
               }
             ],
             "variables": [
@@ -306,6 +343,9 @@
           "order": 4,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "troubleshooting"
+          ],
           "content": {
             "title": "Fix drift and compliance findings",
             "summary": "What changed outside the platform, what no longer passes a guardrail, and how to fix each one.",
@@ -401,6 +441,10 @@
           "order": 5,
           "owner": "Risk office",
           "reviewBy": "2027-02-15",
+          "tags": [
+            "troubleshooting",
+            "guardrails"
+          ],
           "content": {
             "title": "When a guardrail drops your request",
             "summary": "Why a request was denied, and the two ways forward: fix it or ask for an exemption.",
@@ -486,6 +530,9 @@
           "order": 6,
           "owner": "Platform team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "troubleshooting"
+          ],
           "content": {
             "title": "Troubleshoot a failed request",
             "summary": "Paste a request id to see each step, where it stopped, and what to do next.",
@@ -553,10 +600,9 @@
                 }
               },
               {
-                "type": "callout",
-                "markdown": "Still stuck? Page the on-call of the workflow that failed. It is listed under Workflows, **Support model and on-call**.",
+                "type": "shared",
                 "options": {
-                  "tone": "info"
+                  "sharedId": "still-stuck"
                 }
               }
             ],
@@ -629,6 +675,10 @@
           "order": 1,
           "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
           "content": {
             "title": "Write Rego and build OPA bundles",
             "summary": "Write a guardrail in four steps, then ship it to OPA in a signed bundle.",
@@ -994,6 +1044,10 @@
           "order": 5,
           "owner": "Guardrails team",
           "reviewBy": "2027-02-15",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
           "content": {
             "title": "Test policies before publishing",
             "summary": "Run the tests, read the coverage, and publish to canary before anyone depends on it.",
@@ -1116,6 +1170,10 @@
           "order": 1,
           "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
+          "tags": [
+            "getting started",
+            "how-to"
+          ],
           "content": {
             "title": "Your first workflow",
             "summary": "Four steps from nothing to a guarded resource app teams can request.",
@@ -1307,6 +1365,9 @@
           "order": 2,
           "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
+          "tags": [
+            "reference"
+          ],
           "content": {
             "title": "Workflow contract and schema reference",
             "summary": "The inputs, outputs and limits a workflow promises its consumers.",
@@ -1497,6 +1558,10 @@
           "order": 5,
           "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
           "content": {
             "title": "Attach guardrails to your workflow",
             "summary": "Choose which suites run on your workflow's requests, and whether they block or warn.",
@@ -1561,6 +1626,9 @@
           "order": 6,
           "owner": "Workflow registry team",
           "reviewBy": "2027-02-20",
+          "tags": [
+            "on-call"
+          ],
           "content": {
             "title": "Support model and on-call",
             "summary": "Who answers when a workflow breaks, how fast, and how to reach them.",
@@ -1679,6 +1747,9 @@
           "order": 0,
           "owner": "Platform SRE",
           "reviewBy": "2027-01-31",
+          "tags": [
+            "on-call"
+          ],
           "content": {
             "title": "Health, observability and alerting",
             "summary": "The platform right now, then the last two weeks.",
@@ -1779,6 +1850,10 @@
           "section": "Primers",
           "owner": "Platform K8s team",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started",
+            "primer"
+          ],
           "content": {
             "title": "Deploy your first service with kubectl",
             "summary": "From an empty laptop to a running, reachable service on the platform's Kubernetes, in ten steps and about 20 minutes.",
@@ -2010,34 +2085,18 @@
           "order": 0,
           "owner": "Developer experience",
           "reviewBy": "2027-03-15",
+          "tags": [
+            "api",
+            "reference"
+          ],
           "content": {
             "title": "API reference",
-            "summary": "Every operation, read from the published OpenAPI document.",
+            "summary": "Every operation of the platform API, read from its OpenAPI document as it is right now.",
             "blocks": [
               {
-                "type": "table",
-                "title": "Operations",
-                "query": {
-                  "connectionId": "demo-platform",
-                  "method": "GET",
-                  "path": "/openapi.json"
-                },
-                "transform": "$each(paths, function($v, $k) { {'path': $k, 'tag': $v.get.tags[0], 'summary': $v.get.summary} })^(tag, path)",
+                "type": "apiref",
                 "options": {
-                  "columns": [
-                    {
-                      "field": "tag",
-                      "label": "Area"
-                    },
-                    {
-                      "field": "path",
-                      "label": "Path"
-                    },
-                    {
-                      "field": "summary",
-                      "label": "What it does"
-                    }
-                  ]
+                  "connectionId": "demo-platform"
                 }
               }
             ]
@@ -2049,6 +2108,10 @@
           "section": "Primers",
           "owner": "Developer experience",
           "reviewBy": "2027-03-01",
+          "tags": [
+            "primer",
+            "api"
+          ],
           "content": {
             "title": "Automate infrastructure requests with the API",
             "summary": "Request a database from a script: see what you can ask for, send the request, follow it to ready, and read the guardrail results. Every step runs live on this page.",
@@ -2446,6 +2509,142 @@
         }
       ],
       "owner": "Data platform team"
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Guardrail",
+      "aliases": [
+        "guardrails"
+      ],
+      "meaning": "A rule every resource request is checked against before anything is created. A request that breaks one is stopped, with a message that says what to change.",
+      "link": "/s/guardrails/overview"
+    },
+    {
+      "term": "Suite",
+      "aliases": [
+        "suites",
+        "guardrail suite"
+      ],
+      "meaning": "A named set of guardrails that is applied together, such as Baseline or PCI.",
+      "link": "/s/guardrails/build-suites"
+    },
+    {
+      "term": "OPA",
+      "aliases": [
+        "Open Policy Agent"
+      ],
+      "meaning": "Open Policy Agent, the engine that runs guardrails. It reads policies written in Rego and answers allow or deny."
+    },
+    {
+      "term": "Rego",
+      "aliases": [],
+      "meaning": "The language guardrail policies are written in. OPA runs it.",
+      "link": "/s/guardrails/write-rego-and-build-opa-bundles"
+    },
+    {
+      "term": "Bundle",
+      "aliases": [
+        "bundles",
+        "OPA bundle",
+        "OPA bundles"
+      ],
+      "meaning": "A signed package of Rego policies and their data that OPA loads."
+    },
+    {
+      "term": "Workflow",
+      "aliases": [
+        "workflows"
+      ],
+      "meaning": "The automation that builds a resource once its request has passed the guardrails. A provider team owns each one.",
+      "link": "/s/workflows/overview"
+    },
+    {
+      "term": "Resource type",
+      "aliases": [
+        "resource types"
+      ],
+      "meaning": "A kind of resource you can ask for, such as a Postgres database. One workflow builds each type."
+    },
+    {
+      "term": "Exemption",
+      "aliases": [
+        "exemptions"
+      ],
+      "meaning": "Permission to skip one guardrail for one resource, for a limited time. It expires on its own.",
+      "link": "/s/infrastructure-requests/when-a-guardrail-drops-your-request"
+    },
+    {
+      "term": "Drift",
+      "aliases": [],
+      "meaning": "When a resource no longer matches what was requested, because someone changed it outside the platform.",
+      "link": "/s/infrastructure-requests/fix-drift-and-compliance-findings"
+    },
+    {
+      "term": "Sandbox",
+      "aliases": [
+        "sandboxes"
+      ],
+      "meaning": "A safe copy of the platform where a workflow can be tried without touching a real environment.",
+      "link": "/s/workflows/local-testing-and-sandbox"
+    }
+  ],
+  "paths": [
+    {
+      "title": "New to the platform",
+      "summary": "What to read in your first week, in order. By the end you will have asked for a resource and know what to do when a request is stopped.",
+      "steps": [
+        {
+          "page": "infrastructure-requests/start-here",
+          "note": "What the platform does for you."
+        },
+        {
+          "page": "infrastructure-requests/request-your-first-resource",
+          "note": "Ask for something small in dev."
+        },
+        {
+          "page": "infrastructure-requests/track-your-requests",
+          "note": "Watch your request go through."
+        },
+        {
+          "page": "guardrails/overview",
+          "note": "The rules every request is checked against."
+        },
+        {
+          "page": "infrastructure-requests/when-a-guardrail-drops-your-request",
+          "note": "What to do when a request is stopped."
+        },
+        {
+          "page": "workflows/support-model-and-on-call",
+          "note": "Who to call, and when."
+        }
+      ]
+    },
+    {
+      "title": "Publish your first workflow",
+      "summary": "For provider teams: from an empty registry entry to a workflow other teams can request.",
+      "steps": [
+        {
+          "page": "workflows/overview",
+          "note": "What a workflow is and who owns it."
+        },
+        {
+          "page": "workflows/your-first-workflow",
+          "note": "Build one end to end."
+        },
+        {
+          "page": "workflows/local-testing-and-sandbox",
+          "note": "Try it before anyone depends on it."
+        },
+        {
+          "page": "workflows/attach-guardrails-to-your-workflow",
+          "note": "Choose the checks requests must pass."
+        },
+        {
+          "page": "workflows/versioning-and-deprecation",
+          "note": "Change it later without breaking consumers."
+        }
+      ]
     }
   ]
 }

@@ -555,11 +555,73 @@ public class DemoApiController {
 
     @GetMapping("/openapi.json")
     public Map<String, Object> openapi() {
+        Map<String, Object> request = schema("One request for a resource, as the platform tracks it.",
+                List.of("id", "resource", "type", "team", "status"),
+                prop("id", "string", "The request's id.", "REQ-2403"),
+                prop("resource", "string", "The name the resource will have.", "payments-database-4"),
+                prop("type", "string", "The resource type that was asked for.", "postgres-database"),
+                prop("team", "string", "The team that asked.", "payments"),
+                prop("workflow", "string", "The workflow that builds the resource.", "provision-database"),
+                prop("suite", "string", "The guardrail suite the request is checked against.", "data-protection"),
+                Map.entry("status", Map.of("type", "string", "description", "Where the request stands.",
+                        "enum", REQ_STATUS.stream().distinct().toList(), "example", "provisioning")),
+                Map.entry("environment", Map.of("type", "string", "enum", List.of("dev", "staging", "prod"), "example", "prod")),
+                Map.entry("submittedAt", Map.of("type", "string", "format", "date-time", "description", "When it was sent.",
+                        "example", "2026-12-07T09:00:00Z")));
+        Map<String, Object> step = schema("One step a request went through.", List.of("at", "step", "status"),
+                Map.entry("at", Map.of("type", "string", "format", "date-time", "example", "2026-12-07T09:00:20Z")),
+                prop("step", "string", "What happened.", "Guardrail evaluation"),
+                Map.entry("status", Map.of("type", "string", "enum", List.of("done", "running", "failed", "waiting"), "example", "done")),
+                prop("detail", "string", "One line a person can act on.", "Passed the baseline suite"));
+        Map<String, Object> detail = Map.of("allOf", List.of(ref("Request"), Map.of("type", "object", "properties",
+                Map.of("steps", Map.of("type", "array", "description", "Every step so far, the oldest first.",
+                        "items", ref("RequestStep"))))));
+        Map<String, Object> newRequest = schema("What to send to ask for a resource.", List.of("type", "name", "team"),
+                prop("type", "string", "A resource type from /resource-types.", "postgres-database"),
+                prop("name", "string", "The name the resource will have.", "orders-db"),
+                prop("team", "string", "Your team.", "payments"),
+                Map.entry("environment", Map.of("type", "string", "enum", List.of("dev", "staging", "prod"),
+                        "default", "dev", "description", "Where to build it.")));
+        Map<String, Object> suite = schema("A named set of guardrails.", List.of("id", "name"),
+                prop("id", "string", "The suite's id.", "baseline"),
+                prop("name", "string", "The name people see.", "Baseline"),
+                prop("description", "string", "What the suite covers.", "Every resource, every environment"),
+                Map.entry("guardrails", Map.of("type", "array", "description", "The guardrails in the suite.",
+                        "items", Map.of("type", "string"), "example", List.of("encryption-at-rest", "no-public-ingress"))));
+
+        Map<String, Object> listRequests = detailed("Requests", "Resource requests",
+                "Every request the platform knows, the newest first. Give a team to see only its requests.",
+                List.of(describe(param("team", false), "Only this team's requests.", "payments")),
+                null, Map.of("200", json("The requests.", Map.of("type", "array", "items", ref("Request")))));
+        Map<String, Object> sendRequest = detailed("Requests", "Send a resource request",
+                "Asks the platform to build a resource. The answer is the request as it was accepted; follow it with GET /requests/{id}.",
+                List.of(), Map.of("required", true, "description", "The resource to build.",
+                        "content", Map.of("application/json", Map.of("schema", ref("NewRequest")))),
+                Map.of("200", json("The request, accepted.", ref("Request"))));
+        Map<String, Object> oneRequest = detailed("Requests", "One request with its steps",
+                "A request and every step it has been through. Poll it to follow a request you sent.",
+                List.of(describe(pathParam("id"), "The request's id.", "REQ-2403")),
+                null, Map.of("200", json("The request and its steps.", ref("RequestDetail"))));
+        Map<String, Object> suites = detailed("Guardrails", "List guardrail suites",
+                "Every suite and the guardrails in it.", List.of(),
+                null, Map.of("200", json("The suites.", Map.of("type", "array", "items", ref("Suite")))));
+
         return Map.of(
                 "openapi", "3.0.3",
-                "info", Map.of("title", "Platform demo API", "version", "1.0.0"),
+                "info", Map.of("title", "Platform demo API", "version", "1.0.0", "description",
+                        "Requests, guardrails, workflows and platform health. Every call here is a read, except sending a request."),
+                "tags", List.of(
+                        Map.of("name", "Requests", "description", "Ask for a resource and follow it until it is built."),
+                        Map.of("name", "Guardrails", "description", "The policies every request is checked against."),
+                        Map.of("name", "Evaluations", "description", "How a resource did against a suite."),
+                        Map.of("name", "Exemptions", "description", "Time-boxed exceptions to a guardrail."),
+                        Map.of("name", "Workflows", "description", "The registry of workflows that build resources."),
+                        Map.of("name", "Platform", "description", "Health, clusters and releases."),
+                        Map.of("name", "Support", "description", "Who is on call and how fast they answer.")),
+                "components", Map.of("schemas", Map.of("Request", request, "RequestStep", step, "RequestDetail", detail,
+                        "NewRequest", newRequest, "Suite", suite)),
                 "paths", Map.ofEntries(
-                        Map.entry("/suites", Map.of("get", op("Guardrails", "List guardrail suites"))),
+                        Map.entry("/suites", Map.of("get", suites)),
                         Map.entry("/evaluations", Map.of("get", op("Evaluations", "Latest evaluation of a resource against a suite",
                                 param("resourceId", true), param("suite", false)))),
                         Map.entry("/evaluations/stats", Map.of("get", op("Evaluations", "Platform-wide evaluation statistics"))),
@@ -567,10 +629,9 @@ public class DemoApiController {
                         Map.entry("/platform/health", Map.of("get", op("Platform", "Component health"))),
                         Map.entry("/releases", Map.of("get", op("Platform", "Roadmap and releases"))),
                         Map.entry("/resource-types", Map.of("get", op("Requests", "Resource types you can request"))),
-                        Map.entry("/requests", Map.of("get", op("Requests", "Resource requests", param("team", false)),
-                                "post", op("Requests", "Send a resource request"))),
+                        Map.entry("/requests", Map.of("get", listRequests, "post", sendRequest)),
                         Map.entry("/clusters", Map.of("get", op("Platform", "Kubernetes clusters you can deploy to"))),
-                        Map.entry("/requests/{id}", Map.of("get", op("Requests", "One request with its steps", pathParam("id")))),
+                        Map.entry("/requests/{id}", Map.of("get", oneRequest)),
                         Map.entry("/requests/errors", Map.of("get", op("Requests", "Error codes and fixes"))),
                         Map.entry("/findings", Map.of("get", op("Requests", "Drift and compliance findings", param("team", false)))),
                         Map.entry("/denials", Map.of("get", op("Requests", "Requests dropped by a guardrail", param("team", false)))),
@@ -669,6 +730,47 @@ public class DemoApiController {
     @SafeVarargs
     private static Map<String, Object> op(String tag, String summary, Map<String, Object>... params) {
         return Map.of("tags", List.of(tag), "summary", summary, "parameters", List.of(params));
+    }
+
+    /** An operation described in full: what it is for, what it takes and what it answers. */
+    private static Map<String, Object> detailed(String tag, String summary, String description,
+                                                List<Map<String, Object>> params, Map<String, Object> body,
+                                                Map<String, Object> responses) {
+        Map<String, Object> op = new LinkedHashMap<>();
+        op.put("tags", List.of(tag));
+        op.put("summary", summary);
+        op.put("description", description);
+        op.put("parameters", params);
+        if (body != null) op.put("requestBody", body);
+        op.put("responses", responses);
+        return op;
+    }
+
+    private static Map<String, Object> describe(Map<String, Object> param, String description, String example) {
+        Map<String, Object> p = new LinkedHashMap<>(param);
+        p.put("description", description);
+        p.put("schema", Map.of("type", "string", "example", example));
+        return p;
+    }
+
+    private static Map<String, Object> json(String description, Map<String, Object> schema) {
+        return Map.of("description", description, "content", Map.of("application/json", Map.of("schema", schema)));
+    }
+
+    private static Map<String, Object> ref(String name) {
+        return Map.of("$ref", "#/components/schemas/" + name);
+    }
+
+    @SafeVarargs
+    private static Map<String, Object> schema(String description, List<String> required,
+                                              Map.Entry<String, Map<String, Object>>... props) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, Object>> p : props) properties.put(p.getKey(), p.getValue());
+        return Map.of("type", "object", "description", description, "required", required, "properties", properties);
+    }
+
+    private static Map.Entry<String, Map<String, Object>> prop(String name, String type, String description, String example) {
+        return Map.entry(name, Map.of("type", type, "description", description, "example", example));
     }
 
     private static Map<String, Object> pathParam(String name) {

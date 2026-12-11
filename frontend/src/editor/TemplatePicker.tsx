@@ -1,3 +1,4 @@
+import { htmlMeta } from '../views/HtmlFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../components/Toast'
@@ -68,8 +69,13 @@ export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spac
 
   const fromAgent = async (html: string, title: string) => {
     if (!spaceId) throw new Error('Choose a product first')
-    const p = await api.createPage({ spaceId, title })
-    await api.saveDraft(p.id, { content: { ...p.draft, title: title || p.draft.title, blocks: [{ id: Math.random().toString(36).slice(2, 10), type: 'html', markdown: html }] } })
+    // the page may say what it is about and which tags it carries, in its own head
+    const about = htmlMeta(html)
+    const p = await api.createPage({ spaceId, title, summary: about.summary })
+    await api.saveDraft(p.id, {
+      content: { ...p.draft, title: title || p.draft.title, blocks: [{ id: Math.random().toString(36).slice(2, 10), type: 'html', markdown: html }] },
+      tags: about.tags.length > 0 ? about.tags : undefined,
+    })
     onClose()
     navigate(`/edit/${p.id}`)
   }

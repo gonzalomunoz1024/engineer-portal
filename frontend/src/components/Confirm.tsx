@@ -8,11 +8,13 @@ interface Ask {
   message?: string
   /** the word on the button that does it, such as "Delete" */
   action: string
+  /** true when nothing is lost, such as a move: the button is the calm blue one, not the red one */
+  safe?: boolean
 }
 
 const Ctx = createContext<(ask: Ask) => Promise<boolean>>(() => Promise.resolve(false))
 
-/** Ask before something that cannot be undone. Resolves true only when the person presses the action. */
+/** Ask before something that cannot be undone, or that readers will notice at once. Resolves true only when the person presses the action. */
 export function useConfirm() {
   return useContext(Ctx)
 }
@@ -52,7 +54,7 @@ function Body({ ask, onYes }: { ask: Ask; onYes: () => void }) {
       {ask.message && <p className="mt-1.5 text-footnote text-secondary">{ask.message}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <Button autoFocus onClick={close}>Cancel</Button>
-        <Button variant="danger" onClick={() => { onYes(); close() }}>{ask.action}</Button>
+        <Button variant={ask.safe ? 'primary' : 'danger'} onClick={() => { onYes(); close() }}>{ask.action}</Button>
       </div>
     </div>
   )

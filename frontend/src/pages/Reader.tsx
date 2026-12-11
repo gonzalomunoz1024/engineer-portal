@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FreshnessRing } from '../components/FreshnessRing'
+import { GlossaryScope } from '../components/Glossary'
 import { LiveBlock } from '../components/LiveBlock'
 import { useToast } from '../components/Toast'
 import { Icon } from '../components/ui/Icons'
@@ -9,12 +10,20 @@ import { api } from '../lib/api'
 import { download, pageToHtml, settled } from '../lib/exportHtml'
 import { cx } from '../lib/cx'
 import { formatDate, timeAgo } from '../lib/data'
-import type { PageFreshness, ReaderPage, Variable } from '../types'
+import { nextStep, ON_PATH, openSteps, progress, usePathProgress } from '../lib/pathProgress'
+import { isFavourite, toggleFavourite, visited, type ShelfItem } from '../lib/shelf'
+import type { Block, LearningPath, PageFreshness, ReaderPage, Variable } from '../types'
 import { isDone, PRIMER_EVENT } from '../views/Terminal'
 import { NotFound } from './NotFound'
 
-/** A published page, read live. Variables live in the URL, so any link is a shareable answer. */
-export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: string }) {
+/**
+ * A published page, read live. Variables live in the URL, so any link is a shareable answer.
+ * With a preview token it shows the page's draft instead, for a reviewer who was sent the link.
+ */
+export function Reader({ spaceSlug = '', pageSlug = '', previewToken }: { spaceSlug?: string; pageSlug?: string; previewToken?: string }) {
+  const preview = !!previewToken
+  const navigate = useNavigate()
+  const location = useLocation()
   const [page, setPage] = useState<ReaderPage | null>(null)
   const [missing, setMissing] = useState(false)
   const [fresh, setFresh] = useState<PageFreshness | null>(null)
@@ -49,12 +58,34 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
   }, [page])
 
   useEffect(() => {
+    if (previewToken) {
+      api.preview(previewToken).then((p) => {
+        setPage(p)
+        document.title = `${p.content.title} · Draft preview`
+      }).catch(() => setMissing(true))
+      return
+    }
     api.read(spaceSlug, pageSlug).then((p) => {
+      // an old link: the page was renamed or moved, so the address bar moves on to where it lives now
+      if (p.space.slug !== spaceSlug || p.page.slug !== pageSlug) {
+        navigate(`/s/${p.space.slug}/${p.page.slug}${location.search}${location.hash}`, { replace: true })
+        return
+      }
       setPage(p)
       document.title = `${p.content.title} · Engineering Portal`
+      visited(shelfItem(p))
       api.pageFreshness(p.page.id).then(setFresh).catch(() => {})
     }).catch(() => setMissing(true))
-  }, [spaceSlug, pageSlug])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceSlug, pageSlug, previewToken])
+
+  // read as a step of a path: /s/product/page?on-path=<path>
+  const pathSlug = preview ? null : params.get(ON_PATH)
+  const [path, setPath] = useState<LearningPath | null>(null)
+  useEffect(() => {
+    setPath(null)
+    if (pathSlug) api.path(pathSlug).then(setPath).catch(() => {})
+  }, [pathSlug])
 
   const vars = useMemo(() => {
     const out: Record<string, string> = {}
@@ -62,7 +93,7 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
     return out
   }, [page, params])
 
-  if (missing) return <NotFound />
+  if (missing) return <NotFound message={preview ? 'This preview link was switched off, or its page was deleted.' : undefined} />
   if (!page)
     return (
       <div className="mx-auto max-w-[720px] space-y-4">
@@ -73,6 +104,10 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
     )
 
   const { content, page: meta } = page
+  // a shared block is shown as the block it stands for; one that was deleted leaves no gap
+  const blocks = content.blocks
+    .map((b): Block | null => (b.type === 'shared' ? shownShared(b, page.shared) : b))
+    .filter((b): b is Block => b !== null)
   const checkFor = (blockId: string) => fresh?.blocks.find((b) => b.blockId === blockId)
 
   const setVars = (values: Record<string, string>) => {
@@ -91,6 +126,16 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
 
   return (
     <article ref={articleRef} className="animate-fade-in mx-auto max-w-[760px]">
+      {preview && (
+        <div data-export="skip" role="status" className="mb-8 flex items-start gap-2.5 rounded-xl bg-accent-tint px-4 py-3 text-footnote text-accent">
+          <Icon name="eye" size={16} className="mt-0.5 shrink-0" />
+          <span>
+            <b className="font-semibold">Draft preview.</b> {meta.published ? 'These changes are not published yet.' : 'This page is not published yet.'} You see
+            the draft as it is right now; anyone with this link can read it.
+          </span>
+        </div>
+      )}
+      {path && <PathBar path={path} pageId={meta.id} />}
       <header>
         <h1 className="text-[40px] leading-[1.1] font-semibold tracking-[-0.03em]">{content.title}</h1>
         {content.summary && <p className="mt-3 text-title3 leading-snug text-secondary">{content.summary}</p>}
@@ -102,10 +147,11 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
             </span>
           )}
           {meta.owner && <span>Owned by {meta.owner}</span>}
-          <PrimerProgress ids={content.blocks.filter((b) => b.type === 'terminal').map((b) => b.id)} />
+          <PrimerProgress ids={blocks.filter((b) => b.type === 'terminal').map((b) => b.id)} />
           {meta.updatedAt && <span>Updated {timeAgo(meta.updatedAt)}</span>}
+          {!preview && <Star item={shelfItem(page)} />}
           <button data-export="skip" onClick={exportHtml} disabled={exporting} title="Download this page as one HTML file, live data included"
-            className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
             <Icon name="arrow-right" size={13} className="rotate-90" /> {exporting ? 'Preparing…' : 'Download HTML'}
           </button>
           <Link data-export="skip" to={`/edit/${meta.id}`} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-secondary hover:bg-surface-secondary hover:text-primary">
@@ -116,14 +162,99 @@ export function Reader({ spaceSlug, pageSlug }: { spaceSlug: string; pageSlug: s
 
       {content.variables.length > 0 && <VariableBar variables={content.variables} values={vars} onChange={setVar} />}
 
-      <div className="mt-10 space-y-12">
-        {content.blocks.map((b) => (
-          <LiveBlock key={b.id} block={b} vars={vars} check={checkFor(b.id)} pageId={meta.id} onVars={setVars} />
-        ))}
-      </div>
+      <GlossaryScope>
+        <div className="mt-10 space-y-12">
+          {blocks.map((b) => (
+            // a preview shows the draft, which is not published: its live views run as the editor runs them
+            <LiveBlock key={b.id} block={b} vars={vars} check={checkFor(b.id)} pageId={preview ? undefined : meta.id} bare={preview} onVars={setVars} />
+          ))}
+        </div>
+      </GlossaryScope>
 
-      <PageFooter pageId={meta.id} owner={meta.owner} reviewBy={meta.reviewBy} version={meta.version} />
+      {path && <PathNext path={path} pageId={meta.id} />}
+      {meta.tags.length > 0 && (
+        <div data-export="skip" data-page-tags className="mt-14 flex flex-wrap items-center gap-2">
+          {meta.tags.map((t) => (
+            <Link key={t} to={`/tags/${encodeURIComponent(t)}`} className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1 text-footnote text-secondary transition hover:bg-accent-tint hover:text-accent">
+              <Icon name="tag" size={12} /> {t}
+            </Link>
+          ))}
+        </div>
+      )}
+      {!preview && <PageFooter pageId={meta.id} owner={meta.owner} reviewBy={meta.reviewBy} version={meta.version} tight={meta.tags.length > 0} />}
     </article>
+  )
+}
+
+function shelfItem(p: ReaderPage): ShelfItem {
+  return { id: p.page.id, title: p.content.title, spaceName: p.space.name, spaceSlug: p.space.slug, slug: p.page.slug, at: Date.now() }
+}
+
+/** The block a shared reference stands for, under the reference's own id. */
+function shownShared(ref: Block, shared?: Record<string, Block>): Block | null {
+  const block = shared?.[String(ref.options?.sharedId ?? '')]
+  return block ? { ...block, id: ref.id } : null
+}
+
+/** Keeps a page on the reader's own shelf, shown on the home page. */
+function Star({ item }: { item: ShelfItem }) {
+  const [on, setOn] = useState(() => isFavourite(item.id))
+  return (
+    <button
+      data-export="skip"
+      data-favourite
+      aria-pressed={on}
+      onClick={() => setOn(toggleFavourite(item))}
+      title={on ? 'Remove from your favourites' : 'Keep this page in your favourites, on the home page'}
+      className={cx('ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 hover:bg-surface-secondary', on ? 'text-warning' : 'text-secondary hover:text-primary')}
+    >
+      <Icon name={on ? 'star-filled' : 'star'} size={14} /> {on ? 'In favourites' : 'Favourite'}
+    </button>
+  )
+}
+
+/** Above a page read as a step of a path: which path, which step, and how far along. */
+function PathBar({ path, pageId }: { path: LearningPath; pageId: string }) {
+  const [done] = usePathProgress(path.id)
+  const steps = openSteps(path)
+  const at = steps.findIndex((s) => s.pageId === pageId)
+  if (at < 0) return null
+  const p = progress(path, done)
+  return (
+    <div data-export="skip" data-path-bar className="mb-8 flex items-center gap-3 rounded-xl border border-stroke-light px-4 py-2.5 text-footnote">
+      <Icon name="signpost" size={16} className="shrink-0 text-accent" />
+      <Link to={`/paths/${path.slug}`} className="min-w-0 truncate font-medium hover:underline">{path.title}</Link>
+      <span className="shrink-0 text-tertiary">Step {at + 1} of {steps.length}</span>
+      <span className="ml-auto hidden h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-surface-secondary sm:block" title={`${p.done} of ${p.total} done`}>
+        <span className="block h-full rounded-full bg-healthy transition-all" style={{ width: `${p.total ? (100 * p.done) / p.total : 0}%` }} />
+      </span>
+    </div>
+  )
+}
+
+/** Under a step: one button that ticks it and opens the next one. */
+function PathNext({ path, pageId }: { path: LearningPath; pageId: string }) {
+  const [done, mark] = usePathProgress(path.id)
+  const navigate = useNavigate()
+  const steps = openSteps(path)
+  const at = steps.findIndex((s) => s.pageId === pageId)
+  if (at < 0) return null
+  const next = nextStep(path, [...done, pageId], pageId)
+  const isDoneHere = done.includes(pageId)
+  const go = () => {
+    mark(pageId, true)
+    navigate(next ? `/s/${next.spaceSlug}/${next.slug}?${ON_PATH}=${encodeURIComponent(path.slug)}` : `/paths/${path.slug}`)
+  }
+  return (
+    <div data-export="skip" data-path-next className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface-secondary px-6 py-5">
+      <div className="min-w-0">
+        <div className="text-caption text-tertiary">{path.title} · step {at + 1} of {steps.length}</div>
+        <div className="mt-0.5 truncate text-[17px] font-semibold tracking-tight">{next ? `Next: ${next.title}` : 'That was the last step'}</div>
+      </div>
+      <button onClick={go} className="btn btn-primary">
+        {next ? (isDoneHere ? 'Continue' : 'Done, continue') : 'Finish the path'} <Icon name="arrow-right" size={14} />
+      </button>
+    </div>
   )
 }
 
@@ -183,7 +314,7 @@ function VariableInput({ variable, value, onCommit }: { variable: Variable; valu
   )
 }
 
-function PageFooter({ pageId, owner, reviewBy, version }: { pageId: string; owner?: string; reviewBy?: string; version: number }) {
+function PageFooter({ pageId, owner, reviewBy, version, tight }: { pageId: string; owner?: string; reviewBy?: string; version: number; tight?: boolean }) {
   const [voted, setVoted] = useState<boolean | null>(null)
   const toast = useToast()
   const vote = (helpful: boolean) => {
@@ -191,7 +322,7 @@ function PageFooter({ pageId, owner, reviewBy, version }: { pageId: string; owne
     api.feedback(pageId, helpful).then(() => toast({ text: 'Thanks. The owner sees this.', tone: 'ok' })).catch(() => {})
   }
   return (
-    <footer data-export="skip" className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-stroke-light pt-6 text-footnote text-tertiary">
+    <footer data-export="skip" className={cx(tight ? 'mt-6' : 'mt-20', 'flex flex-wrap items-center justify-between gap-4 border-t border-stroke-light pt-6 text-footnote text-tertiary')}>
       <div className="flex items-center gap-3">
         <span>Was this helpful?</span>
         {(['yes', 'no'] as const).map((k) => {

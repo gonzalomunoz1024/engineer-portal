@@ -6,6 +6,7 @@ import reactor.core.publisher.Mono;
 
 public interface PageVersionRepository extends ReactiveMongoRepository<PageVersion, String> {
     Flux<PageVersion> findByPageId(String pageId);
+    Flux<PageVersion> findByPageIdAndVersion(String pageId, int version);
 
     Mono<Void> deleteByPageId(String pageId);
 }

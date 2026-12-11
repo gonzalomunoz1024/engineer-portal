@@ -57,6 +57,11 @@ public class ConnectionController {
         return connections.operations(id);
     }
 
+    @GetMapping("/{id}/reference")
+    public Mono<ApiReference> reference(@PathVariable String id) {
+        return connections.reference(id);
+    }
+
     @PostMapping("/{id}/test")
     public Mono<InvokeResult> test(@PathVariable String id) {
         return connections.test(id);

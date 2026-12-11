@@ -1,6 +1,6 @@
 ---
 name: engineering-portal-page
-description: Build an HTML page or widget for the Engineering Portal that matches its look and shows live data from the portal's APIs. Use when someone asks for a portal page, dashboard, or doc section as HTML.
+description: Build an HTML page or widget for the Engineering Portal that matches its look, shows live data from the portal's APIs, and uses the portal's own features (coloured code, diagrams, glossary words, shared blocks, tags, links between pages). Use when someone asks for a portal page, dashboard, or doc section as HTML.
 ---
 
 # Build a page for the Engineering Portal
@@ -14,8 +14,27 @@ A person will drop the file you make into the portal, so it must work with no ed
 - **No outside files.** No CDNs, web fonts, frameworks, or external images. The page runs in a
   locked-down frame that blocks them.
 - **No page title or summary at the top.** The portal shows the title and summary above your HTML.
-  Start with the content. Put the title you suggest in `<title>`; the portal uses it when the page is created.
+  Start with the content. Say what the page is in its `<head>`, and the portal uses it when the page is created:
+
+  ```html
+  <title>Workflows at a glance</title>
+  <meta name="description" content="One sentence readers see under the title.">
+  <meta name="keywords" content="workflows, how-to">
+  ```
+
+  The keywords become the page's tags (see "Tags" below).
 - Keep it under about 200 KB.
+
+## What the portal already does around your page
+
+Do not build any of these into the HTML. Every page gets them from the portal:
+
+- The title, the summary, the owner, the review date and the "was this helpful" row.
+- A star so a reader can keep the page in their favourites, and their recently viewed list.
+- Version history: each publish is a version an author can compare and bring back.
+- A preview link, so a reviewer can read the draft before it is published.
+- Old addresses keep working when the page is renamed or moved to another product.
+- The page can be a step of an onboarding path; the portal shows the step and the way to the next one.
 
 ## How it must look
 
@@ -89,6 +108,99 @@ await portal.get('demo-platform', '/requests/{{requestId}}')
 - Render with `textContent` or escape values before using `innerHTML`; API data is untrusted.
 - The frame resizes itself to fit your content. Don't use fixed heights or `position: fixed`.
 
+## What plain HTML gets for free
+
+Write the HTML below and the portal does the rest when the page loads. If your script adds such
+HTML later (after a `portal.get`, say), call `portal.enhance(element)` on what you added.
+
+### Coloured code
+
+Name the language and the code is coloured in the portal's palette, in light and dark:
+
+```html
+<pre><code class="language-rego">package guardrails.s3
+
+deny contains msg if { not input.encrypted; msg := "Turn on encryption" }</code></pre>
+```
+
+Languages: bash, csharp, css, diff, dockerfile, go, graphql, http, ini, java, javascript, json,
+kotlin, markdown, python, rego, rust, sql, typescript, xml (also html), yaml. Escape `<` and `&` in the code.
+
+### Diagrams
+
+Write Mermaid text in a `<pre class="mermaid">` and the portal draws it in its own colours. Never
+draw a diagram with your own SVG, canvas or boxes made of CSS.
+
+```html
+<pre class="mermaid">
+flowchart LR
+  A[You ask for a resource] --> B{Guardrails pass?}
+  B -- yes --> C[It is created]
+  B -- no --> D[You see what to fix]
+</pre>
+```
+
+Flowcharts, sequence diagrams, state diagrams, timelines, ER diagrams and Gantt charts work. Keep
+a diagram to a dozen shapes or fewer, with labels of a few words.
+
+### Words from the glossary
+
+The portal underlines each glossary word the first time your page uses it and shows its meaning
+when a reader points at it. So use the organisation's words exactly as the glossary writes them,
+and do not explain them again. Put `data-no-terms` on an element whose words should be left alone.
+`portal.glossary()` gives the list (`[{ term, aliases, meaning, link }]`) if the page needs it.
+
+{{glossary}}
+
+### Shared blocks
+
+A shared block is written once in the portal and shown on many pages: a standard warning, a
+contact table. When one says what you were about to write, show it instead of writing it again.
+It stays up to date when someone changes it.
+
+```html
+<div data-portal-shared="the-id"></div>
+```
+
+{{shared}}
+
+### Links to other pages
+
+Link to a portal page by its address, starting with `/`. The link opens in the portal, and it
+keeps working if that page is renamed or moved.
+
+```html
+<a href="/s/guardrails/build-suites">Build a suite</a>
+```
+
+Other addresses: `/glossary` (every word), `/paths` (onboarding paths), `/tags/how-to` (every page with a tag).
+Pages you can link to now:
+
+{{pages}}
+
+### Tags
+
+Tags gather pages about the same thing across products. Give the page two or three in
+`<meta name="keywords">`: lower-case words, most useful first. Reuse a tag that exists before
+inventing one.
+
+{{tags}}
+
+### An API's reference
+
+`portal.reference(connectionId)` gives everything the API's OpenAPI document says, ready to draw:
+
+```js
+const ref = await portal.reference('demo-platform')
+// ref.title, ref.version, ref.description
+// ref.groups[] -> { name, description, operations[] }
+// operation -> { method, path, summary, description, deprecated, params[], request, responses[] }
+// params[] and the fields of request and responses -> { name, in, type, required, description, example }
+```
+
+For a page that is only the reference of one API, do not build HTML at all. Tell the person: in the
+portal, open **Hub**, then **Connections**, and press **Make a reference page** on that API.
+
 ## A complete example
 
 ```html
@@ -96,6 +208,8 @@ await portal.get('demo-platform', '/requests/{{requestId}}')
 <html>
 <head>
   <title>Workflows at a glance</title>
+  <meta name="description" content="Every workflow in the registry, and which ones are on their way out.">
+  <meta name="keywords" content="workflows, reference">
   <style>
     .top { display: flex; gap: 32px; margin-bottom: 28px; }
   </style>
@@ -141,8 +255,11 @@ These come from the portal right now. Use the connection id as the first argumen
 
 - [ ] One `.html` file, nothing loaded from outside.
 - [ ] No title at the top; the suggested title is in `<title>`.
+- [ ] `<title>`, a one-sentence `<meta name="description">` and two or three tags in `<meta name="keywords">`.
 - [ ] Only variables for colors, fonts and radii; it reads well in light and dark.
 - [ ] Every `portal.get` has a loading state and a failure message.
+- [ ] Code names its language; diagrams are Mermaid text; glossary words are used as the glossary writes them.
+- [ ] Links to portal pages use their address (`/s/product/page`), taken from the list above.
 - [ ] A reader gets the answer in the first screen without scrolling.
 
 Tell the person: "In the portal, choose **New page**, then **Build with an AI agent**, and drop this file in."

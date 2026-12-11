@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { cx } from '../../lib/cx'
 
 /**
@@ -16,7 +17,13 @@ import { cx } from '../../lib/cx'
  * - Spring scale-in for modals, slide for drawers; exit animations play
  *   before unmount (the `closing` state below), no motion library needed.
  * - Escape + scrim click close; focus returns to the opener.
+ * - Drawn on the body, so an overlay opened from inside another one (a sheet from a drawer) or
+ *   from a part of the page that moves is always measured from the window.
+ * - Only the overlay on top answers Escape and Tab, so Escape closes one layer at a time.
  */
+
+/** The open overlays, bottom to top. */
+const stack: object[] = []
 
 const OverlayCtx = createContext<{ close: () => void } | null>(null)
 
@@ -39,7 +46,10 @@ function useOverlayLifecycle(onClose: () => void) {
   const panelRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
+    const me = {}
+    stack.push(me)
     const onKey = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== me) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         close()
@@ -62,7 +72,10 @@ function useOverlayLifecycle(onClose: () => void) {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      stack.splice(stack.indexOf(me), 1)
+    }
   }, [close])
 
   // when the exit animation on the panel finishes, actually unmount
@@ -94,7 +107,7 @@ export function Modal({
   panelClassName,
 }: ModalProps) {
   const { closing, close, onPanelAnimationEnd, panelRef } = useOverlayLifecycle(onClose)
-  return (
+  return createPortal(
     <OverlayCtx.Provider value={{ close }}>
       <div
         className={cx(
@@ -121,7 +134,8 @@ export function Modal({
           {children}
         </div>
       </div>
-    </OverlayCtx.Provider>
+    </OverlayCtx.Provider>,
+    document.body,
   )
 }
 
@@ -134,7 +148,7 @@ interface DrawerProps {
 
 export function Drawer({ onClose, children, width = 'max-w-xl', raised }: DrawerProps) {
   const { closing, close, onPanelAnimationEnd, panelRef } = useOverlayLifecycle(onClose)
-  return (
+  return createPortal(
     <OverlayCtx.Provider value={{ close }}>
       <div
         className={cx('fixed inset-0 flex justify-end', raised ? 'z-[60]' : 'z-50')}
@@ -156,7 +170,8 @@ export function Drawer({ onClose, children, width = 'max-w-xl', raised }: Drawer
           {children}
         </aside>
       </div>
-    </OverlayCtx.Provider>
+    </OverlayCtx.Provider>,
+    document.body,
   )
 }
 

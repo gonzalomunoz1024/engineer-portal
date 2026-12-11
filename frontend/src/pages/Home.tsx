@@ -9,7 +9,10 @@ import { accentTint, accentVar } from '../lib/accent'
 import { api } from '../lib/api'
 import { cx } from '../lib/cx'
 import { timeAgo } from '../lib/data'
-import type { PageSummary, Space } from '../types'
+import { keepOnly, useShelf, type ShelfItem } from '../lib/shelf'
+import type { LearningPath, PageSummary, Space, TagCount } from '../types'
+import { PathCard } from './Paths'
+import { TagCloud } from './TagPage'
 
 /**
  * Engineering Portal's front door, organized by product. Search first (most people know what they
@@ -21,9 +24,19 @@ export function Home({ onSearch }: { onSearch: () => void }) {
   const [error, setError] = useState<string>()
   const [adding, setAdding] = useState(false)
 
+  const [paths, setPaths] = useState<LearningPath[]>([])
+  const [tags, setTags] = useState<TagCount[]>([])
+  const shelf = useShelf()
+
   useEffect(() => {
     api.spaces().then(setSpaces).catch((e: Error) => setError(e.message))
-    api.allPages().then(setPages).catch(() => {})
+    api.allPages().then((all) => {
+      setPages(all)
+      // a page that was deleted leaves the reader's own shelf too
+      keepOnly(new Set(all.map((p) => p.id)))
+    }).catch(() => {})
+    api.paths().then(setPaths).catch(() => {})
+    api.tags().then(setTags).catch(() => {})
   }, [])
 
   const published = pages.filter((p) => p.published)
@@ -59,6 +72,13 @@ export function Home({ onSearch }: { onSearch: () => void }) {
         </div>
 
         {error && <p className="mt-16 text-center text-footnote text-critical">{error}</p>}
+
+        {(shelf.favourites.length > 0 || shelf.recents.length > 0) && (
+          <section className="mt-12 grid gap-x-10 gap-y-8 sm:mt-16 sm:grid-cols-2" data-your-pages>
+            {shelf.favourites.length > 0 && <Shelf title="Your favourites" icon="star-filled" items={shelf.favourites.slice(0, 5)} name="favourites" />}
+            {shelf.recents.length > 0 && <Shelf title="Recently viewed" icon="clock" items={shelf.recents.slice(0, 5)} name="recent" />}
+          </section>
+        )}
 
         <section className="mt-12 sm:mt-16">
           <div className="flex items-end justify-between gap-4">
@@ -103,6 +123,29 @@ export function Home({ onSearch }: { onSearch: () => void }) {
           </div>
         </section>
 
+        {paths.length > 0 && (
+          <section className="mt-16" data-home-paths>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-title2 font-semibold tracking-tight">New here? Follow a path</h2>
+                <p className="mt-1 text-footnote text-secondary">Pages to read in order. Stop any time and pick up where you left off.</p>
+              </div>
+              <Link to="/paths" className="shrink-0 rounded-full px-2.5 py-1 text-footnote font-medium text-accent hover:bg-accent-tint">All paths</Link>
+            </div>
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {paths.slice(0, 3).map((p) => <PathCard key={p.id} path={p} />)}
+            </div>
+          </section>
+        )}
+
+        {tags.length > 0 && (
+          <section className="mt-16" data-home-tags>
+            <h2 className="text-title2 font-semibold tracking-tight">Browse by tag</h2>
+            <p className="mt-1 mb-5 text-footnote text-secondary">Pages about the same thing, whichever product they belong to.</p>
+            <TagCloud tags={tags.slice(0, 14)} />
+          </section>
+        )}
+
         {recent.length > 0 && (
           <section className="mt-16">
             <h2 className="text-title2 font-semibold tracking-tight">Recently updated</h2>
@@ -127,6 +170,28 @@ export function Home({ onSearch }: { onSearch: () => void }) {
 
         {adding && <AddProduct onClose={() => setAdding(false)} />}
       </main>
+    </div>
+  )
+}
+
+/** The reader's own pages: what they starred, and what they opened last. Kept in this browser. */
+function Shelf({ title, icon, items, name }: { title: string; icon: 'star-filled' | 'clock'; items: ShelfItem[]; name: string }) {
+  return (
+    <div data-shelf={name}>
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+        <Icon name={icon} size={15} className={icon === 'star-filled' ? 'text-warning' : 'text-tertiary'} /> {title}
+      </h2>
+      <div className="mt-3 divide-y divide-stroke-light overflow-hidden rounded-xl border border-stroke-light bg-surface/80 backdrop-blur">
+        {items.map((p) => (
+          <Link key={p.id} to={`/s/${p.spaceSlug}/${p.slug}`} className="group flex items-center gap-3 px-4 py-2.5 transition hover:bg-surface-secondary">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-subheadline font-medium">{p.title}</span>
+              <span className="block truncate text-caption text-tertiary">{p.spaceName}</span>
+            </span>
+            <Icon name="arrow-right" size={14} className="shrink-0 text-tertiary transition group-hover:translate-x-0.5" />
+          </Link>
+        ))}
+      </div>
     </div>
   )
 }

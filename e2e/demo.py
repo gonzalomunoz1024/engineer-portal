@@ -2,12 +2,17 @@
 
 A third argument names one chapter, for a page that shows only that part:
 python3 e2e/demo.py e2e/out import.html "Bring what you already have"
+
+Several chapters, separated by |, make a page of just those; a fourth argument gives it a title:
+python3 e2e/demo.py e2e/out new.html "Never lose a page|Explain it once" "What is new"
 """
 import sys, json, glob, base64, io, html, re, datetime
 from PIL import Image
 
 src, out = sys.argv[1], sys.argv[2]
 only = sys.argv[3] if len(sys.argv) > 3 else None
+several = [c.strip() for c in only.split('|')] if only and '|' in only else None
+heading = sys.argv[4] if len(sys.argv) > 4 else (None if several else only)
 results = json.load(open(src + '/results.json'))
 passed = sum(1 for r in results if r['ok'])
 
@@ -52,6 +57,47 @@ CHAPTERS = [
         ('own-agent-preview', 'Drop its HTML back', 'Preview it live, then create the page.'),
         ('own-agent-page', 'It reads live data, safely', 'The page runs in a sandboxed frame and can only read.'),
     ]),
+    ('Never lose a page', 'History you can use, links that keep working, and a second pair of eyes before you publish.', [
+        ('history-what-changed', 'What a version changed, word by word', 'Every publish is a version. Open one and the changed words are marked; the rest folds away.'),
+        ('history-compare-with-draft', 'What bringing it back would do', 'The same comparison against your draft, before you decide.'),
+        ('history-restored', 'Back in your draft, with Undo', 'Restoring changes the draft only. Readers see it once you publish.'),
+        ('links-old-address-listed', 'Rename it, and old links still work', 'The page settings list the addresses that still open the page.'),
+        ('move-ask', 'Move a page to another product', 'Choose the product. The portal says what will happen and asks once.'),
+        ('move-landed', 'Every earlier address lands on it', 'Bookmarks and links in chat keep working after the move.'),
+        ('preview-link-in-settings', 'A preview link for a reviewer', 'Anyone with the link can read the draft. Turn it off and it stops working.'),
+        ('preview-for-a-reviewer', 'What the reviewer sees', 'The draft, marked as a draft, before it is published.'),
+    ]),
+    ('Explain it once', 'Diagrams, coloured code, a glossary, and blocks you write one time.', [
+        ('diagram-on-a-page', 'A diagram, drawn from a few lines of text', 'In the portal\'s colours, light and dark. Glossary words on the page are underlined.'),
+        ('diagram-editor', 'Change a word and the drawing follows', 'Start from a flow, a sequence, states or a timeline.'),
+        ('coloured-code', 'Code coloured by its language', 'Twenty-one languages, Rego included.'),
+        ('glossary-hover', 'A word explains itself', 'Point at an underlined word and its meaning is right there. No tab to open.'),
+        ('glossary', 'One glossary for everyone', 'Anyone can add a word. Every page that uses it shows the meaning from then on.'),
+        ('shared-picker', 'Blocks written once', 'A warning, a contact table, a diagram: pick one that exists.'),
+        ('shared-on-the-page', 'It says where else it lives', 'A shared block is marked for authors, never for readers.'),
+        ('shared-edit-once', 'Change it in one place', 'The sheet lists every page that shows it.'),
+        ('shared-everywhere', 'Every page follows', 'This page was published long ago and not touched. It already shows the new words.'),
+    ]),
+    ('Find your way', 'Paths for new joiners, tags across products, and your own pages first.', [
+        ('paths', 'Onboarding paths', 'Pages to read in order.'),
+        ('path', 'A path', 'Each step says why to read it and how long it takes.'),
+        ('path-step', 'One step at a time', 'The page says where you are. Done, continue leads to the next step, and the path remembers.'),
+        ('path-editor', 'Anyone can build one', 'Find pages, add them, drag them into order.'),
+        ('tag-page', 'Tags cut across products', 'One tag, pages from every product.'),
+        ('tags-in-settings', 'Add tags in the page settings', 'Type one, or pick one that is already in use.'),
+        ('home-your-pages', 'Your favourites and what you read last', 'On the home page, above everything else.'),
+        ('search-your-pages', 'Search starts with your own pages', ''),
+        ('search-a-word', 'Search knows what a word means', 'Type a glossary word and the answer is the first line.'),
+    ]),
+    ('An API reference in one press', 'Made from the API\'s own OpenAPI document, so it cannot fall behind.', [
+        ('reference-which-product', 'Pick the product it belongs in', 'From Hub, Connections, Make a reference page.'),
+        ('reference-operation', 'Every operation, with its fields and an example', ''),
+        ('reference-try-it', 'Try it', 'A read runs against the real API, right on the page.'),
+    ]),
+    ('Your AI agent gets all of it', 'Devin and the skill for your own agent know every feature above, so plain HTML is enough.', [
+        ('ai-html-page', 'An agent wrote ordinary HTML', 'The portal drew the diagram, coloured the code, filled in the shared block, read the API reference and took the tags from the page\'s head.'),
+        ('ai-html-word', 'Even the glossary', 'The organisation\'s words explain themselves inside an agent\'s page too.'),
+    ]),
     ('For developers', 'The same portal, with the hood open.', [
         ('studio', 'API tools', 'Request, Data, View. Pick an operation, see the response, bind fields, preview.'),
         ('api-made-page', 'Everything by API', 'This page was created, written and published with four calls.'),
@@ -73,7 +119,12 @@ CHAPTERS = [
     ]),
 ]
 
-if only:
+if several:
+    missing = [c for c in several if c not in [x[0] for x in CHAPTERS]]
+    if missing:
+        sys.exit('no chapter is called ' + missing[0])
+    CHAPTERS = [c for c in CHAPTERS if c[0] in several]
+elif only:
     CHAPTERS = [c for c in CHAPTERS if c[0] == only]
     if not CHAPTERS:
         sys.exit('no chapter is called ' + only)
@@ -94,7 +145,7 @@ def img(path):
 
 parts, n = [], 0
 for title, lead, shots in CHAPTERS:
-    if not only:
+    if not only or several:
         parts.append(f'<div class="chapter"><h2>{html.escape(title)}</h2><p>{html.escape(lead)}</p></div>')
     row = []
     for slug, t, c in shots:
@@ -122,7 +173,7 @@ rows = ''.join(
     for r in results)
 
 doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Engineering Portal: {html.escape(only or 'reviewed end to end')}</title><style>
+<title>Engineering Portal: {html.escape(heading or 'reviewed end to end')}</title><style>
 :root{{color-scheme:light}}
 body{{margin:0;background:#f5f5f7;color:#1d1d1f;font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}}
 header{{max-width:980px;margin:0 auto;padding:96px 24px 24px;text-align:center}}
@@ -154,8 +205,8 @@ tr:first-child td{{border-top:0}}
 footer{{text-align:center;color:#86868b;font-size:14px;padding:40px 24px 80px}}
 @media (max-width:640px){{.area{{display:none}}figure{{padding:28px 16px}}.chapter{{padding:64px 16px 4px}}}}
 </style></head><body>
-<header><h1>{html.escape(only or 'Engineering Portal')}</h1>
-<p>{html.escape(CHAPTERS[0][1] + ' ' if only else 'The whole system, reviewed end to end. ')}Every screen below was captured from the portal running locally, during the same run that checked the documentation against it.</p>
+<header><h1>{html.escape(heading or 'Engineering Portal')}</h1>
+<p>{html.escape('' if several else CHAPTERS[0][1] + ' ' if only else 'The whole system, reviewed end to end. ')}Every screen below was captured from the portal running locally, during the same run that checked the documentation against it.</p>
 <a class="score" href="#checked"><b>{passed} of {len(results)}</b> documented claims pass in a real browser</a></header>
 {''.join(parts)}
 <div class="checked" id="checked"><h2>What was checked</h2>
@@ -164,11 +215,15 @@ footer{{text-align:center;color:#86868b;font-size:14px;padding:40px 24px 80px}}
 <div class="checked" style="padding-top:56px"><h2>What is not here yet</h2>
 <p>Said plainly, so nothing above reads as more than it is.</p>
 <table>
-<tr><td class="area">Not checked</td><td><div class="claim">A real Devin run</div><div class="note">The demo has no Devin key, so the built-in drafter stood in for Devin. The Devin connection itself is covered by unit tests only.</div></td></tr>
+<tr><td class="area">Not checked</td><td><div class="claim">A real Devin run</div><div class="note">The demo has no Devin key, so the built-in drafter stood in for Devin. The Devin connection, and what Devin is told about diagrams, shared blocks, API references, the glossary and tags, are covered by unit tests only.</div></td></tr>
+<tr><td class="area">Not checked</td><td><div class="claim">A real MongoDB server</div><div class="note">Everything ran on the demo's in-memory store.</div></td></tr>
+<tr><td class="area">Not checked</td><td><div class="claim">An API reference from a real-world OpenAPI document</div><div class="note">It was run against the demo API's document only.</div></td></tr>
+<tr><td class="area">Kept in the browser</td><td><div class="claim">Favourites, recently viewed and progress along a path</div><div class="note">They belong to one reader, and there are no accounts yet, so they do not follow a person to another device.</div></td></tr>
 <tr><td class="area">Not checked</td><td><div class="claim">A real Confluence site</div><div class="note">The wiki import ran against the demo's stand-in wiki only. It reads one page per link; a whole space, a zip export, Word and PDF files are not read.</div></td></tr>
 <tr><td class="area">Not built</td><td><div class="claim">Sign-in and permissions</div><div class="note">Anyone who can open the portal can edit it.</div></td></tr>
 <tr><td class="area">Deferred</td><td><div class="claim">Action blocks and living maps</div><div class="note">Features 3 and 5 of the plan, set aside when the scope was chosen.</div></td></tr>
-<tr><td class="area">Not built</td><td><div class="claim">Smaller plan items</div><div class="note">Glossary hover cards, a message to the owner when a page goes stale, drag-to-bind and autocomplete in the API tools, graph and schema views, answers inside search.</div></td></tr>
+<tr><td class="area">Not built</td><td><div class="claim">Not chosen yet</div><div class="note">A broken-link check, a trash for deleted pages, comments, notifications, a service catalog, scorecards, docs kept in Git, an audit log.</div></td></tr>
+<tr><td class="area">Not built</td><td><div class="claim">Smaller plan items</div><div class="note">A message to the owner when a page goes stale, drag-to-bind and autocomplete in the API tools, graph and schema views.</div></td></tr>
 </table></div>
 <footer>Demo data. Captured on {datetime.date.today().strftime('%B %-d, %Y')}.</footer></body></html>'''
 open(out, 'w').write(doc)

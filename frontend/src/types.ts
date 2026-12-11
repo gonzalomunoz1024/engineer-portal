@@ -40,6 +40,9 @@ export type ViewType =
   | 'html'
   | 'terminal'
   | 'apicall'
+  | 'diagram'
+  | 'apiref'
+  | 'shared'
 
 export interface Column {
   field: string
@@ -89,6 +92,7 @@ export interface Page {
   updatedAt?: string
   publishedAt?: string
   views: number
+  tags: string[]
 }
 
 export interface PageSummary {
@@ -106,20 +110,115 @@ export interface PageSummary {
   owner?: string
   reviewBy?: string
   views: number
+  tags: string[]
 }
 
 export interface ReaderPage {
   space: Space
   page: PageSummary
   content: PageContent
+  /** the shared blocks the page shows, by id */
+  shared?: Record<string, Block>
 }
 
+/** One line of a page's history. */
 export interface PageVersion {
   id: string
   pageId: string
   version: number
   note: string
   publishedAt: string
+}
+
+/** A version with the page as it was published then. */
+export interface PageVersionFull extends PageVersion {
+  content: PageContent
+}
+
+/** An address that still opens a page besides its own. */
+export interface OldLink {
+  spaceSlug: string
+  slug: string
+  since: string
+}
+
+export interface TagCount {
+  tag: string
+  pages: number
+}
+
+/** A word the organisation uses and what it means. */
+export interface Term {
+  id: string
+  term: string
+  aliases: string[]
+  meaning: string
+  /** where to read more: a portal address or a full URL */
+  link?: string
+  updatedAt?: string
+}
+
+export interface PathStep {
+  pageId: string
+  title: string
+  summary?: string
+  spaceName: string
+  spaceSlug: string
+  slug: string
+  note?: string
+  minutes: number
+  /** false while the page is still a draft: readers cannot open the step yet */
+  published: boolean
+}
+
+/** Pages to read in order, such as what a new joiner works through. */
+export interface LearningPath {
+  id: string
+  slug: string
+  title: string
+  summary?: string
+  steps: PathStep[]
+  minutes: number
+  updatedAt?: string
+}
+
+/** A block written once and shown on many pages. */
+export interface SharedBlock {
+  id: string
+  name: string
+  block: Block
+  updatedAt?: string
+  usedOn: { pageId: string; title: string; spaceSlug: string; slug: string; published: boolean }[]
+}
+
+/** A parameter, or one field of a body (then `name` is its path and `in` is empty). */
+export interface ApiField {
+  name: string
+  in?: string
+  type?: string
+  required: boolean
+  description?: string
+  example?: unknown
+}
+
+export interface ApiOperation {
+  id: string
+  method: string
+  path: string
+  summary?: string
+  description?: string
+  deprecated: boolean
+  params: ApiField[]
+  request?: { contentType: string; required: boolean; description?: string; fields: ApiField[]; example?: unknown }
+  responses: { status: string; description?: string; fields: ApiField[]; example?: unknown }[]
+}
+
+/** An API's reference, read from its OpenAPI document. */
+export interface ApiReference {
+  title?: string
+  version?: string
+  description?: string
+  groups: { name: string; description?: string; operations: ApiOperation[] }[]
 }
 
 export interface Connection {

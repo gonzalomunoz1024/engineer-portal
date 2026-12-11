@@ -14,13 +14,13 @@ export function useToast() {
   return useContext(Ctx)
 }
 
-/** One quiet toast at the bottom centre. Four seconds, then gone. */
+/** One quiet toast at the bottom centre. Four seconds, then gone; eight when it offers a way back (Undo). */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastMsg[]>([])
   const push = useCallback((t: Omit<ToastMsg, 'id'>) => {
     const id = Date.now() + Math.random()
     setItems((xs) => [...xs.slice(-2), { ...t, id }])
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 4000)
+    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), t.action ? 8000 : 4000)
   }, [])
   return (
     <Ctx.Provider value={push}>

@@ -14,7 +14,24 @@ export function Logo({ size = 26 }: { size?: number }) {
   )
 }
 
-/** Translucent bar: home, search, Hub, theme. Nothing else competes with the page. */
+function NavItem({ to, className, children }: { to: string; className?: string; children: React.ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        cx(
+          'rounded-full px-3 py-1.5 text-footnote font-medium transition-colors',
+          isActive ? 'bg-accent-tint text-accent' : 'text-secondary hover:bg-surface-secondary hover:text-primary',
+          className,
+        )
+      }
+    >
+      {children}
+    </NavLink>
+  )
+}
+
+/** Translucent bar: home, search, the few places that are not a product, theme. Nothing else competes with the page. */
 export function AppHeader({
   onSearch,
   mode,
@@ -44,17 +61,10 @@ export function AppHeader({
         <button onClick={onSearch} aria-label="Search" className="rounded-full p-2 text-secondary hover:bg-surface-secondary hover:text-primary sm:hidden">
           <Icon name="search" size={18} />
         </button>
-        <NavLink
-          to="/hub"
-          className={({ isActive }) =>
-            cx(
-              'rounded-full px-3 py-1.5 text-footnote font-medium transition-colors',
-              isActive ? 'bg-accent-tint text-accent' : 'text-secondary hover:bg-surface-secondary hover:text-primary',
-            )
-          }
-        >
-          Hub
-        </NavLink>
+        {/* on a phone these two are on the home page and in search; the bar keeps to search and Hub */}
+        <NavItem to="/paths" className="hidden md:block">Paths</NavItem>
+        <NavItem to="/glossary" className="hidden md:block">Glossary</NavItem>
+        <NavItem to="/hub">Hub</NavItem>
         <ThemeToggle mode={mode} onCycle={onCycleTheme} />
       </div>
     </header>

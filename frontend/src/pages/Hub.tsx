@@ -321,9 +321,61 @@ function SpaceForm({ initial, pages, onSaved }: { initial: Partial<Space>; pages
 
 // ---- Connections ----------------------------------------------------------------------------
 
+/** One click from an API's OpenAPI document to a page that lists every operation it has. */
+function ReferencePage({ connection }: { connection: Connection }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [spaces, setSpaces] = useState<Space[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.spaces().then(setSpaces)
+  }, [])
+  const create = async (space: Space) => {
+    setBusy(true)
+    try {
+      const title = `${connection.name} reference`
+      const page = await api.createPage({ spaceId: space.id, title, summary: `Every operation of the ${connection.name}, read from its OpenAPI document.` })
+      await api.saveDraft(page.id, {
+        content: { ...page.draft, blocks: [{ id: crypto.randomUUID().slice(0, 8), type: 'apiref', options: { connectionId: connection.id } }] },
+        tags: ['reference'],
+      })
+      navigate(`/edit/${page.id}`)
+    } catch (e) {
+      toast({ text: (e as Error).message, tone: 'error' })
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="p-6" data-reference-form>
+      <h2 className="text-title3 font-semibold">A reference page for {connection.name}</h2>
+      <p className="mt-1 text-footnote text-secondary">
+        The page lists every operation in the API's OpenAPI document and follows the document as it changes. Which product does it belong in?
+      </p>
+      <div className="mt-4 max-h-[50vh] space-y-1 overflow-y-auto">
+        {!spaces && <SkeletonRows n={3} />}
+        {spaces?.length === 0 && <p className="text-footnote text-tertiary">Add a product first, then come back.</p>}
+        {spaces?.map((s) => (
+          <button key={s.id} disabled={busy} data-reference-in={s.slug} onClick={() => create(s)}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-secondary disabled:opacity-50">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md" style={{ background: accentTint(s.accent), color: accentVar(s.accent) }}>
+              {s.icon || s.name.charAt(0)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-medium">{s.name}</span>
+              {s.tagline && <span className="block truncate text-caption text-tertiary">{s.tagline}</span>}
+            </span>
+            <Icon name="chevron-right" size={15} className="text-tertiary" />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Connections() {
   const [list, setList] = useState<Connection[] | null>(null)
   const [editing, setEditing] = useState<Partial<Connection> | null>(null)
+  const [referenceFor, setReferenceFor] = useState<Connection | null>(null)
   const load = useCallback(() => {
     api.connections().then(setList)
   }, [])
@@ -352,6 +404,7 @@ function Connections() {
               </div>
               {c.openApiPath && <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-caption2 text-secondary">OpenAPI</span>}
               {c.secretEnv && <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-caption2 text-secondary">Secret: {c.secretEnv}</span>}
+              {c.openApiPath && <Button size="sm" variant="ghost" data-reference-page={c.id} onClick={() => setReferenceFor(c)}>Make a reference page</Button>}
               <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>Edit</Button>
             </div>
           ))}
@@ -360,6 +413,11 @@ function Connections() {
       {editing && (
         <Modal onClose={() => setEditing(null)} width="max-w-lg">
           <ConnectionForm initial={editing} onSaved={load} />
+        </Modal>
+      )}
+      {referenceFor && (
+        <Modal onClose={() => setReferenceFor(null)} width="max-w-md">
+          <ReferencePage connection={referenceFor} />
         </Modal>
       )}
     </div>

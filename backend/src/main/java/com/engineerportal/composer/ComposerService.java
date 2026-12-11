@@ -1,6 +1,7 @@
 package com.engineerportal.composer;
 
 import com.engineerportal.agent.AgentSkill;
+import com.engineerportal.agent.AgentSkill.Portal;
 import com.engineerportal.common.NotFoundException;
 import com.engineerportal.config.PortalProperties;
 import com.engineerportal.connections.Connection;
@@ -13,6 +14,7 @@ import com.engineerportal.content.ContentService;
 import com.engineerportal.content.Page;
 import com.engineerportal.content.PageContent;
 import com.engineerportal.content.QuerySpec;
+import com.engineerportal.content.Tags;
 import com.engineerportal.content.Variable;
 import com.engineerportal.invoke.InvokeRequest;
 import com.engineerportal.invoke.InvokeService;
@@ -106,8 +108,8 @@ public class ComposerService {
             PageContent draft = sanitize(LocalDrafter.draft(req, sampleBody, viewTitle), req.connectionId());
             return jobs.save(new ComposeJob(null, req, "local", "READY", null, null, null, draft, null, null, now, now));
         }
-        String prompt = prompt(req, c, ops, sampleBody);
-        return devin.start("Portal page: " + LocalDrafter.titleFrom(req.prompt()), prompt, ViewCatalog.outputSchema())
+        return skill.portal().flatMap(portal -> devin.start("Portal page: " + LocalDrafter.titleFrom(req.prompt()),
+                        prompt(req, c, ops, sampleBody, portal), ViewCatalog.outputSchema()))
                 .flatMap(s -> jobs.save(new ComposeJob(null, req, "devin", "RUNNING", s.id(), s.url(),
                         "working", null, null, null, now, now)))
                 .onErrorResume(e -> failedToStart(req, e, now));
@@ -195,6 +197,36 @@ public class ComposerService {
         return sb.toString();
     }
 
+    private static final java.util.regex.Pattern META = java.util.regex.Pattern.compile("<meta\\b[^>]*>",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** What an HTML page says about itself in a meta tag of its head, such as its keywords. */
+    static String htmlMeta(String html, String name) {
+        if (html == null) return null;
+        var tags = META.matcher(html);
+        while (tags.find()) {
+            String tag = tags.group();
+            String n = attribute(tag, "name");
+            if (n != null && n.equalsIgnoreCase(name)) {
+                String content = attribute(tag, "content");
+                return content == null || content.isBlank() ? null : content.replaceAll("\\s+", " ").trim();
+            }
+        }
+        return null;
+    }
+
+    private static String attribute(String tag, String name) {
+        var m = java.util.regex.Pattern.compile("\\b" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(tag);
+        return m.find() ? (m.group(1) != null ? m.group(1) : m.group(2)) : null;
+    }
+
+    /** The tags an HTML page asks for: its keywords, cleaned the way every tag is. */
+    static List<String> htmlTags(String html) {
+        String keywords = htmlMeta(html, "keywords");
+        return keywords == null ? List.of() : Tags.clean(List.of(keywords.split(",")));
+    }
+
     static Map<String, Object> htmlSchema() {
         Map<String, Object> str = Map.of("type", "string");
         return Map.of("type", "object",
@@ -213,7 +245,8 @@ public class ComposerService {
             }
         }
         if (!(o instanceof Map<?, ?> m) || !(m.get("html") instanceof String h) || h.isBlank()) return null;
-        return htmlPage(m.get("title") instanceof String t ? t : null, m.get("summary") instanceof String su ? su : null, h);
+        return htmlPage(m.get("title") instanceof String t ? t : null,
+                m.get("summary") instanceof String su && !su.isBlank() ? su : htmlMeta(h, "description"), h);
     }
 
     /** Reads the job, polling Devin when it is still working. */
@@ -227,15 +260,16 @@ public class ComposerService {
             if (job.createdAt() != null && job.createdAt().isBefore(now.minus(MAX_WAIT)))
                 return jobs.save(job.with("FAILED", job.devinStatus(), null,
                         "Devin did not finish within " + MAX_WAIT.toMinutes() + " minutes. Open the session to see where it stopped."));
-            return devin.state(job.sessionId()).flatMap(st -> {
+            return devin.state(job.sessionId()).zipWith(skill.portal()).flatMap(both -> {
+                DevinPort.SessionState st = both.getT1();
                 PageContent draft = job.request().html() ? parseHtml(st.structuredOutput())
-                        : parse(st.structuredOutput(), job.request().connectionId());
+                        : parse(st.structuredOutput(), job.request().connectionId(), both.getT2().sharedIds());
                 boolean complete = draft != null && (FINAL_DEVIN.contains(st.status()) || doneFlag(st.structuredOutput()));
                 String status = complete ? "READY"
                         : "expired".equals(st.status()) || (FINAL_DEVIN.contains(st.status()) && draft == null) ? "FAILED"
                         : "RUNNING";
                 String error = "FAILED".equals(status) ? "Devin ended the session without a page draft" : null;
-                return jobs.save(job.with(status, st.status(), draft, error));
+                return jobs.save(job.with(status, st.status(), draft, error).tagged(tagsOf(st.structuredOutput())));
             }).onErrorResume(e -> {
                 // a refused key will never recover; anything else may be a blip, so keep waiting
                 if (e instanceof org.springframework.web.reactive.function.client.WebClientResponseException w
@@ -252,8 +286,12 @@ public class ComposerService {
             if (job.draft() == null) return Mono.error(new IllegalArgumentException("The draft is not ready yet"));
             if (job.pageId() != null) return content.page(job.pageId());
             PageContent d = job.draft();
+            // an HTML page names its tags in its own head; a page of blocks got them from Devin
+            List<String> tags = d.blocks().size() == 1 && "html".equals(d.blocks().get(0).type())
+                    ? htmlTags(d.blocks().get(0).markdown()) : job.tags();
             return content.create(new CreatePage(job.request().spaceId(), d.title(), null, d.summary(), null))
-                    .flatMap(p -> content.saveDraft(p.id(), new SaveDraft(d, null, null, null, null, null)))
+                    .flatMap(p -> content.saveDraft(p.id(), new SaveDraft(d, null, null, null, null, null,
+                            tags == null || tags.isEmpty() ? null : tags)))
                     .flatMap(p -> jobs.save(job.applied(p.id())).thenReturn(p));
         });
     }
@@ -261,6 +299,11 @@ public class ComposerService {
     // ---- prompt ---------------------------------------------------------------------------------
 
     String prompt(ComposeRequest req, Connection c, List<Operation> ops, Object sample) {
+        return prompt(req, c, ops, sample, Portal.EMPTY);
+    }
+
+    /** @param portal what the portal already holds that a page can build on: shared blocks, its words, its tags */
+    String prompt(ComposeRequest req, Connection c, List<Operation> ops, Object sample, Portal portal) {
         StringBuilder sb = new StringBuilder();
         sb.append("""
                 You are drafting one page for Engineering Portal, an internal documentation hub where every page is
@@ -301,6 +344,17 @@ public class ComposerService {
                     .append(req.path()).append("\n```json\n").append(truncate(toJson(sample))).append("\n```\n\n");
         }
         sb.append("## View catalog\n").append(ViewCatalog.CONTRACT).append('\n');
+        if (!portal.shared().isEmpty())
+            sb.append("## Shared blocks you can reuse\n").append(AgentSkill.describeShared(portal.shared(), false)).append('\n');
+        if (!portal.terms().isEmpty())
+            sb.append("## Words this organisation uses (the glossary)\nUse these words with these meanings. The portal "
+                    + "underlines them and shows the meaning, so do not explain them again.\n\n")
+                    .append(AgentSkill.describeGlossary(portal.terms())).append('\n');
+        sb.append("## Tags\nGive the page one to four tags in \"tags\": lower-case words that gather pages about the "
+                + "same thing across products.");
+        if (!portal.tags().isEmpty())
+            sb.append(" Prefer tags already in use: ").append(String.join(", ", portal.tags().stream().map(t -> t.tag()).toList())).append('.');
+        sb.append("\n\n");
         sb.append("""
                 ## Structured output
                 Keep the structured output updated with exactly this JSON shape (JSON Schema below). Transforms are
@@ -313,8 +367,26 @@ public class ComposerService {
 
     // ---- parsing Devin's output -----------------------------------------------------------------
 
-    @SuppressWarnings("unchecked")
     PageContent parse(Object structured, String connectionId) {
+        return parse(structured, connectionId, null);
+    }
+
+    /** The tags in Devin's output, cleaned the way every tag is. */
+    List<String> tagsOf(Object structured) {
+        Object o = structured;
+        if (o instanceof String s && !s.isBlank()) {
+            try {
+                o = json.readValue(s, Object.class);
+            } catch (RuntimeException e) {
+                return List.of();
+            }
+        }
+        if (!(o instanceof Map<?, ?> m) || !(m.get("tags") instanceof List<?> raw)) return List.of();
+        return Tags.clean(raw.stream().filter(String.class::isInstance).map(String.class::cast).toList());
+    }
+
+    @SuppressWarnings("unchecked")
+    PageContent parse(Object structured, String connectionId, Set<String> sharedIds) {
         Object o = structured;
         if (o instanceof String s && !s.isBlank()) {
             try {
@@ -325,8 +397,11 @@ public class ComposerService {
         }
         if (!(o instanceof Map<?, ?> m) || !(m.get("blocks") instanceof List<?>)) return null;
         try {
-            PageContent pc = json.convertValue(m, PageContent.class);
-            return sanitize(pc, connectionId);
+            // tags and the done flag ride along in the same object; the page itself is the rest
+            Map<String, Object> page = new java.util.LinkedHashMap<>((Map<String, Object>) m);
+            page.keySet().retainAll(Set.of("title", "summary", "variables", "blocks"));
+            PageContent pc = json.convertValue(page, PageContent.class);
+            return sanitize(pc, connectionId, sharedIds);
         } catch (RuntimeException e) {
             log.warn("Devin output did not match the page shape: {}", e.getMessage());
             return null;
@@ -337,20 +412,45 @@ public class ComposerService {
         return structured instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("done"));
     }
 
-    /** Keeps only known view types, assigns ids, and pins queries to the chosen connection. */
     static PageContent sanitize(PageContent pc, String connectionId) {
+        return sanitize(pc, connectionId, null);
+    }
+
+    /**
+     * Keeps only known view types, assigns ids, and pins queries to the chosen connection. A drawing
+     * needs its text, a reference needs its API, and a shared block must be one the portal holds.
+     *
+     * @param sharedIds the shared blocks that exist; null when that is not known, and any id is kept
+     */
+    static PageContent sanitize(PageContent pc, String connectionId, Set<String> sharedIds) {
         List<Block> blocks = new ArrayList<>();
         for (Block b : pc.blocks()) {
             if (b == null || !ViewCatalog.TYPES.contains(b.type())) continue;
             QuerySpec q = b.query();
+            Map<String, Object> options = b.options();
+            if (WORDS_ONLY.contains(b.type())) q = null;
+            if ("diagram".equals(b.type()) && (b.markdown() == null || b.markdown().isBlank())) continue;
+            if ("shared".equals(b.type())) {
+                Object id = options == null ? null : options.get("sharedId");
+                if (!(id instanceof String s) || s.isBlank() || (sharedIds != null && !sharedIds.contains(s))) continue;
+            }
+            if ("apiref".equals(b.type())) {
+                Object given = options == null ? null : options.get("connectionId");
+                String api = given instanceof String s && !s.isBlank() ? s : connectionId;
+                if (api == null) continue;
+                options = Map.of("connectionId", api);
+            }
             if (q != null && connectionId != null && (q.connectionId() == null || q.connectionId().isBlank()))
                 q = new QuerySpec(connectionId, q.method(), q.path(), q.params(), q.headers(), q.body(), q.cacheTtlSeconds());
             blocks.add(new Block(UUID.randomUUID().toString().substring(0, 8), b.type(), b.title(), b.markdown(), q,
-                    b.transform(), b.options()));
+                    b.transform(), options));
         }
         List<Variable> vars = pc.variables().stream().filter(v -> v.name() != null && !v.name().isBlank()).toList();
         return new PageContent(pc.title() == null ? "Untitled page" : pc.title(), pc.summary(), vars, blocks);
     }
+
+    /** Views that never ask an API anything, whatever the draft says. */
+    private static final Set<String> WORDS_ONLY = Set.of("diagram", "apiref", "shared");
 
     private String toJson(Object o) {
         try {

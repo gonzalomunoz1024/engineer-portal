@@ -56,17 +56,25 @@ public class BlockRunController {
     }
 
     /**
-     * {@code portal.get(connection, path)} from a published custom HTML page. Always a GET, with no
-     * headers or body from the page, and only for a page that really holds custom HTML.
+     * {@code portal.get(connection, path)} from a published custom HTML page, and "Try it" on an API
+     * reference. Always a GET, with no headers or body from the page, and only for a page that really
+     * holds custom HTML or the reference of that API.
      */
     @PostMapping("/{pageId}/data")
     public Mono<InvokeResult> get(@PathVariable String pageId, @RequestBody GetRequest req) {
         return pages.findById(pageId)
                 .filter(Page::isPublished)
-                .filter(page -> page.published().blocks().stream().anyMatch(b -> "html".equals(b.type())))
+                .filter(page -> page.published().blocks().stream().anyMatch(b -> "html".equals(b.type())
+                        || isReferenceFor(b, req.connection())))
                 .switchIfEmpty(Mono.error(new NotFoundException("Custom HTML page", pageId)))
                 .flatMap(page -> invoke.invoke(new InvokeRequest(req.connection(), "GET", req.path(), req.params(),
                         null, null, variables(page, req.variables()), false)));
+    }
+
+    /** An API reference block lets its readers try the reads of the one API it documents. */
+    static boolean isReferenceFor(Block b, String connection) {
+        return "apiref".equals(b.type()) && b.options() != null && connection != null
+                && connection.equals(b.options().get("connectionId"));
     }
 
     /** The page's declared inputs: the reader's value when given, else the default. */

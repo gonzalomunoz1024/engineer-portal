@@ -15,11 +15,14 @@ import { cx } from '../lib/cx'
 import { NotFound } from '../pages/NotFound'
 import { PageSettings, type PageMeta } from '../studio/PageSettings'
 import { PublishButton } from '../studio/Studio'
-import type { Block, Connection, Page, PageContent, PageFreshness, Space } from '../types'
+import type { Block, Connection, Page, PageContent, PageFreshness, SharedBlock, Space } from '../types'
+import { ApiReferenceView } from '../views/ApiReference'
 import { VIEW } from '../views/catalog'
+import { DiagramEditor } from './DiagramEditor'
 import { Inserter } from './Inserter'
 import { isText, type Insert, type StartAs } from './inserts'
 import { isTypedTable } from '../lib/typedTable'
+import { canShare, SharedCanvas, SharedEditor, SharedPicker } from './SharedBlocks'
 import { StaticTable } from './StaticTable'
 import { HtmlFrame } from '../views/HtmlFrame'
 import { BlockPanel } from './LivePanel'
@@ -51,6 +54,11 @@ export function Editor() {
   const [settings, setSettings] = useState(false)
   const [focusId, setFocusId] = useState<string>()
   const [startAs, setStartAs] = useState<{ id: string; as: StartAs }>()
+  const [shared, setShared] = useState<SharedBlock[]>([])
+  /** where a shared block is about to be added, while its picker is open */
+  const [pickingAt, setPickingAt] = useState<number | null>(null)
+  const [editingShared, setEditingShared] = useState<string | null>(null)
+  const loadShared = useCallback(() => api.sharedBlocks().then(setShared).catch(() => {}), [])
   const selected = params.get('block') ?? undefined
   const select = useCallback((id?: string) => setParams(id ? { block: id } : {}, { replace: true }), [setParams])
 
@@ -66,7 +74,8 @@ export function Editor() {
     api.spaces().then(setSpaces)
     api.connections().then(setConnections)
     api.pageFreshness(pageId).then(setFresh).catch(() => {})
-  }, [pageId])
+    void loadShared()
+  }, [pageId, loadShared])
 
   // ---- autosave -------------------------------------------------------------------------
   const first = useRef(true)
@@ -122,6 +131,8 @@ export function Editor() {
   const insertAt = (index: number, b: Block) => setBlocks((bs) => [...bs.slice(0, index), b, ...bs.slice(index)])
 
   const add = async (ins: Insert, index: number) => {
+    // a shared block is chosen from the ones that exist, not made here
+    if (ins.key === 'shared') return setPickingAt(index)
     const base = ins.make()
     if (ins.image) {
       const file = await pickImage()
@@ -141,7 +152,7 @@ export function Editor() {
     if (VIEW[b.type]?.live && b.type !== 'prose' && b.type !== 'callout' && !isTypedTable(b))
       b.query = { connectionId: connections[0]?.id ?? '', method: 'GET', path: '', params: {} }
     insertAt(index, b)
-    if (b.query || b.type === 'callout' || b.type === 'html') select(b.id)
+    if (b.query || b.type === 'callout' || b.type === 'html' || b.type === 'diagram') select(b.id)
     else select(undefined)
     setFocusId(b.id)
     setStartAs(ins.startAs ? { id: b.id, as: ins.startAs } : undefined)
@@ -159,6 +170,40 @@ export function Editor() {
     if (!content) return
     const index = content.blocks.findIndex((b) => b.id === id)
     insertAt(index + 1, { ...structuredClone(content.blocks[index]), id: newId() })
+  }
+
+  // ---- shared blocks --------------------------------------------------------------------
+  /** Turns a block into a shared one: the words move to a record of their own, and this page points at it. */
+  const share = async (id: string) => {
+    const b = content?.blocks.find((x) => x.id === id)
+    if (!b) return
+    try {
+      const s = await api.createShared(b)
+      updateBlock({ id: b.id, type: 'shared', options: { sharedId: s.id } })
+      await loadShared()
+      toast({
+        text: 'Now a shared block. Add it to other pages from the + menu.',
+        tone: 'ok',
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            updateBlock(b)
+            // once the page no longer points at it, the record can go
+            setTimeout(() => api.deleteShared(s.id).catch(() => {}).then(loadShared), 1500)
+          },
+        },
+      })
+    } catch (err) {
+      toast({ text: (err as Error).message, tone: 'error' })
+    }
+  }
+  /** Gives this page its own copy, which no longer follows the shared block. */
+  const detach = (id: string) => {
+    const ref = content?.blocks.find((x) => x.id === id)
+    const s = shared.find((x) => x.id === ref?.options?.sharedId)
+    if (!ref || !s) return
+    updateBlock({ ...structuredClone(s.block), id: ref.id })
+    toast({ text: 'This page has its own copy now. Other pages keep the shared block.', tone: 'ok', action: { label: 'Undo', onClick: () => updateBlock(ref) } })
   }
 
   const sensors = useSensors(
@@ -182,6 +227,23 @@ export function Editor() {
     )
   }
 
+  /** A link that shows this draft to whoever holds it, so a reviewer can read the page before it is published. */
+  const copyPreview = async () => {
+    try {
+      await flush()
+      const { token } = await api.sharePreview(pageId)
+      const url = `${window.location.origin}/preview/${token}`
+      const copied = await navigator.clipboard.writeText(url).then(() => true, () => false)
+      toast({
+        text: copied ? 'Preview link copied. Anyone with the link can read this draft.' : 'Preview link ready. Anyone with the link can read this draft.',
+        tone: 'ok',
+        action: { label: 'Open', onClick: () => window.open(url, '_blank', 'noopener') },
+      })
+    } catch (err) {
+      toast({ text: (err as Error).message, tone: 'error' })
+    }
+  }
+
   const openTools = async (blockId?: string) => {
     await flush()
     navigate(`/studio/${pageId}${blockId ? `?block=${blockId}` : ''}`)
@@ -199,7 +261,7 @@ export function Editor() {
 
   const vars = Object.fromEntries(content.variables.map((v) => [v.name, v.defaultValue ?? '']))
   const current = content.blocks.find((b) => b.id === selected)
-  const showPanel = current && !isTypedTable(current) && (!isText(current) || current.type === 'callout')
+  const showPanel = current && !isTypedTable(current) && !OWN_CANVAS.has(current.type) && (!isText(current) || current.type === 'callout')
   const readerUrl = space && page.published ? `/s/${space.slug}/${page.slug}` : undefined
   const unpublished = !page.published || JSON.stringify(page.published) !== JSON.stringify(page.draft)
 
@@ -221,7 +283,7 @@ export function Editor() {
         <span className="w-24 text-right text-caption text-tertiary">
           {save === 'saving' ? 'Saving…' : save === 'dirty' ? 'Editing' : save === 'error' ? <span className="text-critical">Not saved</span> : unpublished ? 'Draft saved' : 'Published'}
         </span>
-        <MoreMenu onSettings={() => setSettings(true)} onTools={() => openTools(selected)} readerUrl={readerUrl} />
+        <MoreMenu onSettings={() => setSettings(true)} onTools={() => openTools(selected)} readerUrl={readerUrl} onPreview={copyPreview} />
         <PublishButton disabled={!unpublished && save === 'saved'} onPublish={publish} first={!page.published} />
       </header>
 
@@ -270,6 +332,11 @@ export function Editor() {
                         onDuplicate={() => duplicate(b.id)}
                         onTools={() => openTools(b.id)}
                         onError={(m) => toast({ text: m, tone: 'error' })}
+                        connections={connections}
+                        shared={b.type === 'shared' ? shared.find((s) => s.id === b.options?.sharedId) : undefined}
+                        onShare={() => share(b.id)}
+                        onDetach={() => detach(b.id)}
+                        onEditShared={() => setEditingShared(String(b.options?.sharedId ?? ''))}
                       />
                       <Inserter onPick={(ins) => add(ins, i + 1)} />
                     </div>
@@ -305,16 +372,100 @@ export function Editor() {
             <button onClick={() => setSettings(false)} className="rounded-full p-1 text-tertiary hover:bg-surface-secondary" aria-label="Close"><Icon name="close" size={16} /></button>
           </div>
           <div className="flex-1 overflow-y-auto p-6">
-            <PageSettings content={content} meta={meta} saved={page} onContent={setContent} onMeta={setMeta}
+            <PageSettings content={content} meta={meta} saved={page} onContent={setContent} onMeta={setMeta} onMoved={setPage}
               versions={() => api.versions(pageId)} freshness={fresh} onSelectBlock={(id) => { setSettings(false); select(id) }} />
           </div>
         </Drawer>
+      )}
+
+      {pickingAt !== null && (
+        <SharedPicker
+          blocks={shared}
+          onClose={() => setPickingAt(null)}
+          onDeleted={loadShared}
+          onPick={(s) => {
+            insertAt(pickingAt, { id: newId(), type: 'shared', options: { sharedId: s.id } })
+            select(undefined)
+          }}
+        />
+      )}
+      {editingShared && shared.some((s) => s.id === editingShared) && (
+        <SharedEditor
+          shared={shared.find((s) => s.id === editingShared)!}
+          onClose={() => setEditingShared(null)}
+          onSaved={() => {
+            void loadShared()
+            toast({ text: 'Saved. Every page that shows this block has the change.', tone: 'ok' })
+          }}
+          renderBlock={(b, onChange) => <WordsEditor block={b} onChange={onChange} onError={(m) => toast({ text: m, tone: 'error' })} />}
+        />
       )}
     </div>
   )
 }
 
-function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onChange, onDelete, onDuplicate, onTools, onError }: {
+/** Blocks that are edited right on the canvas in their own way, so the side panel has nothing to add. */
+const OWN_CANVAS = new Set(['diagram', 'apiref', 'shared'])
+
+/** The in-place editor for a block made of words, outside the canvas (a shared block is edited in a sheet). */
+function WordsEditor({ block, onChange, onError }: { block: Block; onChange: (b: Block) => void; onError: (m: string) => void }) {
+  if (isTypedTable(block)) return <StaticTable block={block} onChange={onChange} />
+  if (block.type === 'diagram') return <DiagramEditor block={block} onChange={onChange} selected onSelect={() => {}} />
+  if (block.type === 'callout') return <CalloutEditor block={block} onChange={onChange} onSelect={() => {}} selected={false} autoFocus={false} onError={onError} tone />
+  return <RichText markdown={block.markdown ?? ''} onChange={(markdown) => onChange({ ...block, markdown })} onError={onError} placeholder="Write something" />
+}
+
+/** An API reference on the canvas: choose the API once, then it is drawn as readers will see it. */
+function ApiRefCanvas({ block, connections, selected, onSelect, onChange }: {
+  block: Block
+  connections: Connection[]
+  selected: boolean
+  onSelect: () => void
+  onChange: (b: Block) => void
+}) {
+  const withDocs = connections.filter((c) => c.openApiPath?.trim())
+  const chosen = String(block.options?.connectionId ?? '')
+  const choose = (connectionId: string) => onChange({ ...block, options: { ...block.options, connectionId } })
+  return (
+    <div data-apiref-editor onClick={onSelect}
+      className={cx('relative -mx-3 rounded-xl px-3 py-3 transition', selected ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-stroke')}>
+      {!chosen ? (
+        <div className="rounded-lg border border-dashed border-stroke px-4 py-5">
+          <div className="flex items-center gap-2 text-body font-medium"><Icon name="code" size={18} className="text-accent" /> Which API is this the reference for?</div>
+          {withDocs.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {withDocs.map((c) => (
+                <button key={c.id} data-apiref-choose={c.id} onClick={() => choose(c.id)}
+                  className="rounded-full border border-stroke-light px-3.5 py-1.5 text-footnote font-medium text-secondary transition hover:border-accent hover:bg-accent-tint hover:text-accent">
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-footnote text-secondary">
+              No connection names an OpenAPI document yet. <Link to="/hub?tab=connections" className="font-medium text-accent hover:underline">Open Connections</Link> and
+              add the document's path to the API's connection.
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          {selected && withDocs.length > 1 && (
+            <label className="mb-3 flex items-center gap-2 text-caption text-tertiary">
+              Reference for
+              <select className="field !w-auto !py-1 text-footnote" value={chosen} onChange={(e) => choose(e.target.value)}>
+                {withDocs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
+          <ApiReferenceView connectionId={chosen} />
+        </>
+      )}
+    </div>
+  )
+}
+
+function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onChange, onDelete, onDuplicate, onTools, onError, connections, shared, onShare, onDetach, onEditShared }: {
   block: Block
   vars: Record<string, string>
   selected: boolean
@@ -326,7 +477,14 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
   onDuplicate: () => void
   onTools: () => void
   onError: (m: string) => void
+  connections: Connection[]
+  /** the shared block this block stands for, when it is one */
+  shared?: SharedBlock
+  onShare: () => void
+  onDetach: () => void
+  onEditShared: () => void
 }) {
+  const own = OWN_CANVAS.has(block.type)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: block.id })
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -354,14 +512,17 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
           <Icon name="grip" size={16} />
         </button>
         {menu && (
-          <PopoverPanel className="absolute top-full left-0 z-40 mt-1 w-48 p-1">
-            {!text && !typed && <MenuItem icon="sliders" label="Settings" onClick={() => { setMenu(false); onSelect() }} />}
+          <PopoverPanel className="absolute top-full left-0 z-40 mt-1 w-56 p-1">
+            {!text && !typed && !own && <MenuItem icon="sliders" label="Settings" onClick={() => { setMenu(false); onSelect() }} />}
+            {block.type === 'shared' && shared && <MenuItem icon="pencil" label="Edit on every page" onClick={() => { setMenu(false); onEditShared() }} />}
+            {block.type === 'shared' && shared && <MenuItem icon="copy" label="Detach: keep a copy here" onClick={() => { setMenu(false); onDetach() }} />}
+            {canShare(block) && <MenuItem icon="repeat" label="Share across pages" onClick={() => { setMenu(false); onShare() }} />}
             {typed && block.options?.keepTyped === true && (
               <MenuItem icon="pulse" label="Look for a matching API" onClick={() => { setMenu(false); onChange({ ...block, options: { ...block.options, keepTyped: undefined } }) }} />
             )}
             {block.type === 'callout' && <MenuItem icon="sliders" label="Change kind" onClick={() => { setMenu(false); onSelect() }} />}
             <MenuItem icon="copy" label="Duplicate" onClick={() => { setMenu(false); onDuplicate() }} />
-            {!text && !typed && block.type !== 'html' && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
+            {!text && !typed && !own && block.type !== 'html' && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
             <MenuItem icon="trash" label="Delete" danger onClick={() => { setMenu(false); onDelete() }} />
           </PopoverPanel>
         )}
@@ -378,6 +539,12 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
         )
       ) : typed ? (
         <StaticTable block={block} onChange={onChange} autoFocus={autoFocus} />
+      ) : block.type === 'diagram' ? (
+        <DiagramEditor block={block} onChange={onChange} selected={selected} onSelect={onSelect} autoFocus={autoFocus} />
+      ) : block.type === 'shared' ? (
+        <SharedCanvas shared={shared} selected={selected} onSelect={onSelect} onEdit={onEditShared} />
+      ) : block.type === 'apiref' ? (
+        <ApiRefCanvas block={block} connections={connections} selected={selected} onSelect={onSelect} onChange={onChange} />
       ) : block.type === 'html' ? (
         <HtmlCanvas block={block} vars={vars} selected={selected} onSelect={onSelect} onChange={onChange} onError={onError} />
       ) : (
@@ -450,28 +617,44 @@ function HtmlCanvas({ block, vars, selected, onSelect, onChange, onError }: {
   )
 }
 
-function CalloutEditor({ block, onChange, onSelect, selected, autoFocus, onError }: {
+const TONES: [string, string][] = [['info', 'Note'], ['success', 'Good news'], ['warning', 'Warning'], ['critical', 'Danger']]
+
+function CalloutEditor({ block, onChange, onSelect, selected, autoFocus, onError, tone: pickTone }: {
   block: Block
   onChange: (b: Block) => void
   onSelect: () => void
   selected: boolean
   autoFocus: boolean
   onError: (m: string) => void
+  /** offers the kind of callout right here, where there is no side panel to choose it in */
+  tone?: boolean
 }) {
   const tone = (block.options?.tone as string) ?? 'info'
   const color = tone === 'success' ? 'healthy' : tone === 'warning' ? 'warning' : tone === 'critical' ? 'critical' : 'neutral'
   const icon = tone === 'warning' || tone === 'critical' ? 'warning' : tone === 'success' ? 'check' : 'info'
   return (
-    <div
-      onClick={onSelect}
-      className={cx('flex gap-3 rounded-lg px-4 py-3.5', selected && 'ring-2 ring-accent')}
-      style={{ background: `var(--color-${color}-bg)` }}
-    >
-      <Icon name={icon} size={20} className="mt-0.5 shrink-0" strokeWidth={1.8} />
-      <div className="min-w-0 flex-1 [&_.prose-portal]:text-[15px]">
-        <RichText markdown={block.markdown ?? ''} onChange={(markdown) => onChange({ ...block, markdown })} autoFocus={autoFocus} onError={onError} placeholder="A tip, a warning or a note" />
+    <>
+      {pickTone && (
+        <div className="mb-3 inline-flex rounded-lg bg-surface-secondary p-0.5 text-caption" role="radiogroup" aria-label="Kind of callout">
+          {TONES.map(([value, label]) => (
+            <button key={value} role="radio" aria-checked={tone === value} onClick={() => onChange({ ...block, options: { ...block.options, tone: value } })}
+              className={cx('rounded-md px-2.5 py-1 font-medium transition', tone === value ? 'bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary')}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        onClick={onSelect}
+        className={cx('flex gap-3 rounded-lg px-4 py-3.5', selected && 'ring-2 ring-accent')}
+        style={{ background: `var(--color-${color}-bg)` }}
+      >
+        <Icon name={icon} size={20} className="mt-0.5 shrink-0" strokeWidth={1.8} />
+        <div className="min-w-0 flex-1 [&_.prose-portal]:text-[15px]">
+          <RichText markdown={block.markdown ?? ''} onChange={(markdown) => onChange({ ...block, markdown })} autoFocus={autoFocus} onError={onError} placeholder="A tip, a warning or a note" />
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -483,7 +666,7 @@ function MenuItem({ icon, label, onClick, danger }: { icon: Parameters<typeof Ic
   )
 }
 
-function MoreMenu({ onSettings, onTools, readerUrl }: { onSettings: () => void; onTools: () => void; readerUrl?: string }) {
+function MoreMenu({ onSettings, onTools, readerUrl, onPreview }: { onSettings: () => void; onTools: () => void; readerUrl?: string; onPreview: () => void }) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -497,6 +680,7 @@ function MoreMenu({ onSettings, onTools, readerUrl }: { onSettings: () => void; 
       </button>
       {open && (
         <PopoverPanel className="absolute top-full right-0 z-40 mt-2 w-60 p-1">
+          <MenuItem icon="share" label="Copy a preview link" onClick={() => { setOpen(false); onPreview() }} />
           {readerUrl && <MenuItem icon="doc" label="Download as HTML" onClick={() => { setOpen(false); navigate(`${readerUrl}?export=html`) }} />}
           <MenuItem icon="command" label="API tools (for developers)" onClick={() => { setOpen(false); onTools() }} />
         </PopoverPanel>

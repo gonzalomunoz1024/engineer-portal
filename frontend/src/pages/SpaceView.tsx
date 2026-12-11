@@ -24,6 +24,11 @@ export function SpaceView({ onNewPage }: { onNewPage: (spaceId?: string, begin?:
     setPages(null)
     setMissing(false)
     api.space(spaceSlug).then((s) => {
+      // the product took a new address: old links to it, and to its pages, land on the new one
+      if (s.slug !== spaceSlug) {
+        navigate(`/s/${s.slug}${pageSlug ? `/${pageSlug}` : ''}${window.location.search}${window.location.hash}`, { replace: true })
+        return
+      }
       setSpace(s)
     }).catch(() => setMissing(true))
     api.pages(spaceSlug).then(setPages).catch(() => setPages([]))

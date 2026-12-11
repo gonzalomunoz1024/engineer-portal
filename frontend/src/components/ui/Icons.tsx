@@ -55,8 +55,42 @@ export type IconName =
   | 'layers'
   | 'undo'
   | 'sliders'
+  | 'star'
+  | 'star-filled'
+  | 'tag'
+  | 'book'
+  | 'signpost'
+  | 'share'
+  | 'diagram'
+  | 'code'
+  | 'repeat'
+  | 'history'
+  | 'move'
 
 const GLYPHS: Record<IconName, ReactNode> = {
+  star: <path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4 7.2 18.9l.9-5.4-3.9-3.8 5.4-.8z" strokeLinejoin="round" />,
+  'star-filled': <path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4 7.2 18.9l.9-5.4-3.9-3.8 5.4-.8z" strokeLinejoin="round" fill="currentColor" />,
+  tag: (
+    <>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.9a1.5 1.5 0 0 1 1 .4l7.1 7.1a1.5 1.5 0 0 1 0 2.1l-5.9 5.9a1.5 1.5 0 0 1-2.1 0L4.4 12.4a1.5 1.5 0 0 1-.4-1z" strokeLinejoin="round" />
+      <circle cx="8.5" cy="8.5" r="1.2" />
+    </>
+  ),
+  book: <path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5zM5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3M9 8h6M9 11.5h4" strokeLinejoin="round" />,
+  signpost: <path d="M12 3v18M12 5.5h6l2 2.25-2 2.25h-6zM12 12H6l-2 2.25L6 16.5h6z" strokeLinejoin="round" />,
+  share: <path d="M12 15V4M8 7.5L12 4l4 3.5M6 11.5H5.5A1.5 1.5 0 0 0 4 13v5.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V13a1.5 1.5 0 0 0-1.5-1.5H18" strokeLinejoin="round" />,
+  diagram: (
+    <>
+      <rect x="8.5" y="3.5" width="7" height="5" rx="1.3" />
+      <rect x="3" y="15.5" width="7" height="5" rx="1.3" />
+      <rect x="14" y="15.5" width="7" height="5" rx="1.3" />
+      <path d="M12 8.5V12M6.5 15.5V12h11v3.5" strokeLinejoin="round" />
+    </>
+  ),
+  code: <path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5l-3 14" strokeLinejoin="round" />,
+  repeat: <path d="M17 3.5l3 3-3 3M20 6.5H8a4 4 0 0 0-4 4V12M7 20.5l-3-3 3-3M4 17.5h12a4 4 0 0 0 4-4V12" strokeLinejoin="round" />,
+  history: <path d="M4 12a8 8 0 1 0 2.6-5.9M4 5v3.5h3.5M12 8v4.2l2.8 1.8" strokeLinejoin="round" />,
+  move: <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM10 13.5h5M13 11.5l2 2-2 2" strokeLinejoin="round" />,
   grip: (
     <>
       <circle cx="9" cy="6" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="6" r="1.1" fill="currentColor" stroke="none" />

@@ -1,8 +1,13 @@
 import { ApiCall } from './ApiCall'
 import { HtmlFrame } from './HtmlFrame'
 import { Terminal } from './Terminal'
-import { useMemo, useState } from 'react'
+import { ApiReferenceView } from './ApiReference'
+import { Diagram, drawFences } from './Diagram'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTermMarks } from '../components/Glossary'
+import { useIsDark } from '../hooks/useIsDark'
 import { cx } from '../lib/cx'
+import { highlight } from '../lib/highlight'
 import {
   TONE_BG,
   TONE_VAR,
@@ -61,6 +66,10 @@ export function ViewRenderer({ block, data, vars, onVars, pageId }: ViewProps) {
       return <Terminal block={block} vars={vars} />
     case 'apicall':
       return <ApiCall block={block} vars={vars} onVars={onVars} pageId={pageId} />
+    case 'diagram':
+      return <Diagram source={block.markdown ?? ''} />
+    case 'apiref':
+      return <ApiReferenceView connectionId={opt(block, 'connectionId', '') as string} pageId={pageId} />
     case 'html':
       return block.markdown?.trim() ? <HtmlFrame html={block.markdown} vars={vars} title={block.title} pageId={pageId} /> : null
     default:
@@ -70,7 +79,18 @@ export function ViewRenderer({ block, data, vars, onVars, pageId }: ViewProps) {
 
 export function Prose({ md, data, vars }: { md: string; data?: unknown; vars?: Record<string, string> }) {
   const html = useMemo(() => renderMarkdown(md, data, vars), [md, data, vars])
-  return <div className="prose-portal" dangerouslySetInnerHTML={{ __html: html }} />
+  const ref = useRef<HTMLDivElement>(null)
+  const dark = useIsDark()
+  const terms = useTermMarks()
+  // after the words are on the page: draw any diagram written as a mermaid fence, and underline
+  // the glossary's words (both live inside this element, which React leaves alone until html changes)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (html.includes('data-mermaid') || el.querySelector('[data-mermaid-source]')) drawFences(el)
+    terms?.mark(el)
+  }, [html, dark, terms])
+  return <div ref={ref} className="prose-portal" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 function Callout({ block, data, vars }: ViewProps) {
@@ -439,13 +459,15 @@ function KeyValue({ data }: { data: unknown }) {
 function Code({ block, data }: { block: Block; data: unknown }) {
   const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
   const language = opt(block, 'language', '') as string
+  // data that is not text is shown as JSON, whatever the block says
+  const html = useMemo(() => highlight(text ?? '', typeof data === 'string' ? language : 'json').html, [text, data, language])
   return (
     <div className="relative">
       {language && (
         <span className="absolute top-2.5 right-3 text-caption2 uppercase tracking-wide text-tertiary">{language}</span>
       )}
       <pre className="overflow-x-auto rounded-lg bg-surface-secondary px-4 py-3.5 font-mono text-[13px] leading-relaxed">
-        <code>{text}</code>
+        <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
       </pre>
     </div>
   )

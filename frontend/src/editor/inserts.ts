@@ -42,6 +42,8 @@ export const INSERTS: Insert[] = [
   { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
   { key: 'typed-table', label: 'Table', hint: 'Rows and columns you type', icon: 'grid', group: 'write', make: blankTable },
+  { key: 'diagram', label: 'Diagram', hint: 'A flow, a sequence or a timeline, drawn from text', icon: 'diagram', group: 'write', make: () => ({ type: 'diagram', markdown: '' }) },
+  { key: 'shared', label: 'Shared block', hint: 'One written once and shown on many pages', icon: 'repeat', group: 'write', make: () => ({ type: 'shared', options: {} }) },
   { key: 'html', label: 'HTML', hint: 'A page or widget from an AI agent', icon: 'layers', group: 'write', make: () => ({ type: 'html', markdown: '' }) },
   { key: 'terminal', label: 'Terminal commands', hint: 'Commands readers copy and run, step by step', icon: 'command', group: 'write',
     make: () => ({ type: 'terminal', markdown: '# What this command does\n', options: {} }) },
@@ -54,6 +56,7 @@ export const INSERTS: Insert[] = [
   live('list', 'Live list', 'Names with a subtitle', 'list'),
   live('keyvalue', 'Details', 'Every field of one record', 'sliders'),
   live('code', 'Live code', 'Source or config from an API', 'command'),
+  { key: 'apiref', label: 'API reference', hint: 'Every operation of an API, from its OpenAPI file', icon: 'code', group: 'live', make: () => ({ type: 'apiref', options: {} }) },
   { key: 'apicall', label: 'Try-it API call', hint: 'Readers press Send and see the response', icon: 'play', group: 'live',
     make: () => ({ type: 'apicall', query: { connectionId: '', method: 'GET', path: '', params: {} }, options: {} }) },
 ]

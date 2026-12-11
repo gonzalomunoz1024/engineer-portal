@@ -27,6 +27,46 @@ class ComposerRulesTest {
     }
 
     @Test
+    void sanitizeKeepsADrawingAReferenceAndASharedBlockOnlyWhenTheyCanBeShown() {
+        QuerySpec q = new QuerySpec("demo", "GET", "/x", null, null, null, null);
+        PageContent pc = new PageContent("T", null, List.of(), List.of(
+                new Block(null, "diagram", "Flow", "flowchart LR\n A --> B", q, null, null),
+                new Block(null, "diagram", "Empty", " ", null, null, null),
+                new Block(null, "apiref", null, null, null, null, null),
+                new Block(null, "apiref", null, null, null, null, Map.of("connectionId", "billing", "extra", true)),
+                new Block(null, "shared", null, null, null, null, Map.of("sharedId", "still-stuck")),
+                new Block(null, "shared", null, null, null, null, Map.of("sharedId", "invented")),
+                new Block(null, "shared", null, null, null, null, null)));
+        PageContent out = ComposerService.sanitize(pc, "demo", java.util.Set.of("still-stuck"));
+        assertThat(out.blocks()).extracting(Block::type).containsExactly("diagram", "apiref", "apiref", "shared");
+        // a drawing asks no API, whatever the draft said
+        assertThat(out.blocks().get(0).query()).isNull();
+        assertThat(out.blocks().get(1).options()).isEqualTo(Map.of("connectionId", "demo"));
+        assertThat(out.blocks().get(2).options()).isEqualTo(Map.of("connectionId", "billing"));
+        assertThat(out.blocks().get(3).options()).containsEntry("sharedId", "still-stuck");
+        // with no API chosen there is nothing a reference could show
+        assertThat(ComposerService.sanitize(pc, null, null).blocks()).extracting(Block::type)
+                .containsExactly("diagram", "apiref", "shared", "shared");
+    }
+
+    @Test
+    void anHtmlPageNamesItsTagsAndSummaryInItsHead() {
+        String html = "<html><head><title>T</title><META content='Workflows, #How-To,  , workflows' name=\"keywords\">"
+                + "<meta name=\"description\" content=\"Every workflow,\n at a glance.\"></head><body></body></html>";
+        assertThat(ComposerService.htmlTags(html)).containsExactly("workflows", "how-to");
+        assertThat(ComposerService.htmlMeta(html, "description")).isEqualTo("Every workflow, at a glance.");
+        assertThat(ComposerService.htmlTags("<p>no head</p>")).isEmpty();
+        assertThat(ComposerService.htmlTags(null)).isEmpty();
+    }
+
+    @Test
+    void theCatalogTellsDevinAboutEveryKindOfBlock() {
+        for (String type : ViewCatalog.TYPES) assertThat(ViewCatalog.CONTRACT).contains("- " + type + ":");
+        assertThat(ViewCatalog.CONTRACT).contains("```mermaid", "options.rows", "options.sharedId", "options.connectionId");
+        assertThat(ViewCatalog.outputSchema().toString()).contains("tags");
+    }
+
+    @Test
     void localDrafterPicksAStatusGridForNamedStatuses() {
         ComposeRequest req = new ComposeRequest("Show platform health", "s1", "demo", "GET", "/platform/health", null);
         Object sample = Map.of("components", List.of(Map.of("name", "OPA", "status", "healthy")));

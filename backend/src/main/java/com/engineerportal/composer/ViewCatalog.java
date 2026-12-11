@@ -12,17 +12,22 @@ final class ViewCatalog {
 
     static final List<String> TYPES = List.of(
             "prose", "callout", "stat", "table", "list", "status", "timeline", "chart", "keyvalue", "code", "json",
-            "terminal", "apicall");
+            "terminal", "apicall", "diagram", "apiref", "shared");
 
     static final String CONTRACT = """
             Every block is: optional query -> optional JSONata transform -> a view. Field paths in options are
             dot paths relative to each item of the transform output (or to the output object itself).
 
             - prose: markdown in "markdown". With a query, {{data.<path>}} tokens insert live values.
+              A fenced code block that names its language (```rego, ```yaml, ```bash, ```json ...) is coloured.
+              A ```mermaid fence is drawn as a diagram. Link to other portal pages by address: [text](/s/product/page).
+              Words from the glossary below are underlined for readers by the portal; do not define them again.
             - callout: markdown, options.tone = info | success | warning | critical.
             - stat: output is an object. options.bind = {"value": path, "label": path?, "caption": path?};
               options.format = number | percent | duration-ms (optional). options.label = fixed label (optional).
             - table: output is an array of objects. options.columns = [{"field": path, "label": text}].
+              Without a query it is a table you write yourself, for facts no API holds:
+              options.columns = [{"field": "c1", "label": "Name"}, ...] and options.rows = [{"c1": "...", "c2": "..."}].
             - list: output is an array. options.bind = {"title": path, "subtitle": path?, "meta": path?}.
             - status: output is an array. options.bind = {"name": path, "status": path, "detail": path?}.
               Status values like pass/ok/healthy show green, warn/degraded amber, fail/down/error red.
@@ -39,6 +44,15 @@ final class ViewCatalog {
             - apicall: a request the reader sends with a Send button and sees the response of. The query may use
               any method; put a JSON body in query.body as a string. options.capture = {"variableName": "field.path"}
               saves a field of the response into that page variable, so later steps can use {{variableName}}.
+            - diagram: a drawing made from text. No query. "markdown" holds Mermaid source (flowchart, sequenceDiagram,
+              stateDiagram-v2, timeline, erDiagram, gantt); "title" is optional. Keep it to a dozen shapes or fewer,
+              with labels of a few words. Use it where a picture explains a flow faster than a paragraph.
+            - apiref: the whole reference of an API, made from its OpenAPI document: every operation, its fields and
+              an example. No query. options.connectionId = the connection. Put it alone on a reference page; do not
+              list operations by hand next to it.
+            - shared: a block written once and shown on many pages (a standard warning, a contact table). No query.
+              options.sharedId = one of the ids under "Shared blocks you can reuse". Never invent an id, and prefer a
+              shared block over writing the same words again.
             """;
 
     static Map<String, Object> outputSchema() {
@@ -71,6 +85,7 @@ final class ViewCatalog {
                 "properties", Map.of(
                         "title", str,
                         "summary", str,
+                        "tags", Map.of("type", "array", "items", str),
                         "done", Map.of("type", "boolean"),
                         "variables", Map.of("type", "array", "items", variable),
                         "blocks", Map.of("type", "array", "items", block)),

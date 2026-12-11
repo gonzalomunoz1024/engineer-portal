@@ -8,6 +8,7 @@ import com.engineerportal.content.ContentDtos.ReaderPage;
 import com.engineerportal.content.ContentDtos.SaveDraft;
 import com.engineerportal.content.ContentDtos.SearchHit;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -71,8 +72,13 @@ public class ContentController {
     }
 
     @GetMapping("/pages")
-    public Flux<PageSummary> allPages() {
-        return content.allPages();
+    public Flux<PageSummary> allPages(@RequestParam(value = "tag", required = false) String tag) {
+        return content.allPages(tag);
+    }
+
+    @GetMapping("/tags")
+    public Flux<ContentDtos.TagCount> tags() {
+        return content.tags();
     }
 
     @GetMapping("/pages/{id}")
@@ -102,8 +108,50 @@ public class ContentController {
     }
 
     @GetMapping("/pages/{id}/versions")
-    public Flux<PageVersion> versions(@PathVariable String id) {
+    public Flux<ContentDtos.VersionInfo> versions(@PathVariable String id) {
         return content.versions(id);
+    }
+
+    @GetMapping("/pages/{id}/versions/{version}")
+    public Mono<PageVersion> version(@PathVariable String id, @PathVariable int version) {
+        return content.version(id, version);
+    }
+
+    @PostMapping("/pages/{id}/versions/{version}/restore")
+    public Mono<Page> restore(@PathVariable String id, @PathVariable int version) {
+        return content.restore(id, version);
+    }
+
+    @GetMapping("/pages/{id}/addresses")
+    public Flux<ContentDtos.OldLink> addresses(@PathVariable String id) {
+        return content.addresses(id);
+    }
+
+    @PostMapping("/pages/{id}/move")
+    public Mono<Page> move(@PathVariable String id, @RequestBody ContentDtos.Move req) {
+        return content.move(id, req.spaceId());
+    }
+
+    @GetMapping("/pages/{id}/preview")
+    public Mono<ResponseEntity<ContentDtos.Preview>> previewLink(@PathVariable String id) {
+        return content.previewLink(id).map(l -> ResponseEntity.ok(new ContentDtos.Preview(l.token())))
+                .defaultIfEmpty(ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/pages/{id}/preview")
+    public Mono<ContentDtos.Preview> sharePreview(@PathVariable String id) {
+        return content.sharePreview(id).map(l -> new ContentDtos.Preview(l.token()));
+    }
+
+    @DeleteMapping("/pages/{id}/preview")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> stopPreview(@PathVariable String id) {
+        return content.stopPreview(id);
+    }
+
+    @GetMapping("/preview/{token}")
+    public Mono<ReaderPage> preview(@PathVariable String token) {
+        return content.preview(token);
     }
 
     @DeleteMapping("/pages/{id}")
