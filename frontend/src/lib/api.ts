@@ -1,6 +1,7 @@
 import type {
   ComposeJob,
   Connection,
+  Imported,
   InvokeResult,
   Operation,
   Page,
@@ -12,6 +13,7 @@ import type {
   ReaderPage,
   SearchHit,
   Space,
+  TableSuggestion,
   Template,
 } from '../types'
 
@@ -109,4 +111,12 @@ export const api = {
   }) => post<ComposeJob>('/v1/compose', req),
   composeJob: (id: string) => get<ComposeJob>(`/v1/compose/${enc(id)}`),
   applyCompose: (id: string) => post<Page>(`/v1/compose/${enc(id)}/apply`),
+
+  /** with the demo content loaded, a sample wiki link to try the import on */
+  importInfo: () => get<{ sampleLink?: string }>('/v1/import'),
+  /** a wiki page from its link, read through the connection for that site */
+  importConfluence: (url: string) => post<Imported>('/v1/import/confluence', { url }),
+  /** the API that already holds a typed table's rows, or nothing when none does */
+  matchTable: (columns: string[], rows: string[][]) =>
+    post<TableSuggestion | undefined>('/v1/import/match', { columns, rows }),
 }

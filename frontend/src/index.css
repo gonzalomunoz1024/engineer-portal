@@ -400,6 +400,10 @@ body {
   background: var(--color-neutral-bg);
   transition: background-color 0.6s ease;
 }
+.cell-text a { color: var(--color-neutral); text-decoration: none; }
+.cell-text a:hover { text-decoration: underline; }
+.cell-text strong { font-weight: 600; }
+.cell-text code { padding: 1px 5px; border-radius: 5px; background: var(--color-surface-secondary); font-family: var(--font-mono); font-size: 0.9em; }
 .prose-portal .live-token-missing { background: var(--color-warning-bg); color: var(--color-warning); }
 
 /* JSON tree in the Studio */

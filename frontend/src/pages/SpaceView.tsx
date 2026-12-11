@@ -166,7 +166,7 @@ function RailLink({ to, label, active }: { to: string; label: string; active: bo
   )
 }
 
-function StartCard({ icon, title, hint, onClick }: { icon: 'layers' | 'wand' | 'sparkle'; title: string; hint: string; onClick: () => void }) {
+function StartCard({ icon, title, hint, onClick }: { icon: 'layers' | 'wand' | 'sparkle' | 'doc'; title: string; hint: string; onClick: () => void }) {
   return (
     <button onClick={onClick}
       className="group flex flex-col items-start gap-3 rounded-xl border border-stroke-light p-5 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md">
@@ -196,11 +196,12 @@ function SpaceIndex({
       {pages.length === 0 ? (
         <div className="mt-12">
           <h2 className="text-title3 font-semibold">Add your first page</h2>
-          <p className="mt-1 text-footnote text-secondary">Pick how you want to start. You can mix all three on one page later.</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <p className="mt-1 text-footnote text-secondary">Pick how you want to start. Every way opens in the same editor, so you can mix them later.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <StartCard icon="layers" title="Blank or copied" hint="Start blank, or copy a page that already works." onClick={() => onNew('templates')} />
             <StartCard icon="wand" title="Describe it" hint="Devin builds the page from your APIs." onClick={() => onNew('devin')} />
             <StartCard icon="sparkle" title="Use your own AI agent" hint="Copilot or any agent, with the portal skill." onClick={() => onNew('own')} />
+            <StartCard icon="doc" title="Bring a document" hint="Markdown, HTML or a Confluence page becomes a draft." onClick={() => onNew('import')} />
           </div>
         </div>
       ) : (

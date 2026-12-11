@@ -36,6 +36,11 @@ export function renderMarkdown(md: string, data?: unknown, vars?: Record<string,
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] })
 }
 
+/** One line of markdown (a link, bold, code) to safe HTML: what a typed table cell may hold. */
+export function renderInline(md: string): string {
+  return DOMPurify.sanitize(marked.parseInline(md, { async: false }) as string, { ADD_ATTR: ['target'] })
+}
+
 export function hasDataTokens(md: string | undefined): boolean {
   return !!md && /\{\{\s*data\./.test(md)
 }

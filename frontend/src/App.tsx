@@ -15,7 +15,7 @@ const Editor = lazy(() => import('./editor/Editor').then((m) => ({ default: m.Ed
 const TemplatePicker = lazy(() => import('./editor/TemplatePicker').then((m) => ({ default: m.TemplatePicker })))
 
 /** How a new page starts: the template gallery, Devin, or the person's own AI agent. */
-export type NewPageStart = 'templates' | 'devin' | 'own'
+export type NewPageStart = 'templates' | 'devin' | 'own' | 'import'
 
 export default function App() {
   const { mode, cycle } = useTheme()
@@ -35,8 +35,9 @@ export default function App() {
       { id: 'health', label: 'Page health', hint: 'Hub', icon: 'heart-pulse', run: () => navigate('/hub') },
       { id: 'spaces', label: 'Manage products and pages', hint: 'Hub', icon: 'grid', run: () => navigate('/hub?tab=spaces') },
       { id: 'connections', label: 'Manage API connections', hint: 'Hub', icon: 'plug', run: () => navigate('/hub?tab=connections') },
-      { id: 'new', label: 'New page', hint: 'Blank, described, or copied', icon: 'plus', run: () => openNew() },
+      { id: 'new', label: 'New page', hint: 'Blank, described, copied or brought in', icon: 'plus', run: () => openNew() },
       { id: 'compose', label: 'Describe a page for Devin to build', icon: 'wand', run: () => openNew(undefined, 'devin') },
+      { id: 'import', label: 'Bring a document in', hint: 'Markdown, HTML or Confluence', icon: 'doc', run: () => openNew(undefined, 'import') },
       { id: 'theme', label: 'Toggle dark mode', icon: 'moon', run: cycle },
     ],
     [navigate, cycle, openNew],

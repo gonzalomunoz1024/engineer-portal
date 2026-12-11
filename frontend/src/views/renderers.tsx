@@ -15,7 +15,8 @@ import {
   isRecord,
   toneOf,
 } from '../lib/data'
-import { renderMarkdown } from '../lib/markdown'
+import { renderInline, renderMarkdown } from '../lib/markdown'
+import { isTypedTable, typedRows } from '../lib/typedTable'
 import type { Block } from '../types'
 import { JsonTree } from '../components/JsonTree'
 import { Icon } from '../components/ui/Icons'
@@ -107,8 +108,14 @@ function Stat({ block, data }: { block: Block; data: unknown }) {
   )
 }
 
+const STATUS_LIKE = /status|state|result|outcome|health/i
+/** a typed cell reads as plain words: nothing markdown would change */
+const PLAIN = /^[^*_`[\]<>~]{1,32}$/
+
 function Table({ block, data }: { block: Block; data: unknown }) {
-  const rows = asRows(data)
+  // a typed table carries its own rows; a live one is filled by its request
+  const typed = isTypedTable(block)
+  const rows = typed ? typedRows(block) : asRows(data)
   const columns =
     block.options?.columns && block.options.columns.length > 0
       ? block.options.columns
@@ -129,7 +136,7 @@ function Table({ block, data }: { block: Block; data: unknown }) {
                 key={c.field || c.label}
                 className="whitespace-nowrap border-b border-stroke-light px-3 pb-2 text-left text-caption font-medium uppercase tracking-wide text-tertiary"
               >
-                {c.label || humanize(c.field)}
+                {c.label || (typed ? '' : humanize(c.field))}
               </th>
             ))}
           </tr>
@@ -139,10 +146,11 @@ function Table({ block, data }: { block: Block; data: unknown }) {
             <tr key={i} className="border-b border-stroke-light/70 last:border-0 hover:bg-surface-tertiary">
               {columns.map((c) => {
                 const v = c.field ? getPath(row, c.field) : row
-                const statusLike = /status|state|result|outcome|health/i.test(c.field)
+                // a typed column is known by its heading; a live one by the field it reads
+                const statusLike = STATUS_LIKE.test(typed ? c.label : c.field)
                 return (
                   <td key={c.field || c.label} className="px-3 py-2.5 align-top">
-                    {statusLike && v != null ? <Pill value={v} /> : formatValue(v)}
+                    {typed ? <TypedCell text={String(v ?? '')} pill={statusLike} /> : statusLike && v != null ? <Pill value={v} /> : formatValue(v)}
                   </td>
                 )
               })}
@@ -160,6 +168,14 @@ function Table({ block, data }: { block: Block; data: unknown }) {
       )}
     </div>
   )
+}
+
+/** What someone typed into a cell: a status word gets its pill, and a link or bold text is kept. */
+function TypedCell({ text, pill }: { text: string; pill: boolean }) {
+  const html = useMemo(() => (PLAIN.test(text) || !text ? undefined : renderInline(text)), [text])
+  if (!text) return null
+  if (html === undefined) return pill ? <Pill value={text} /> : <>{text}</>
+  return <span className="cell-text" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 export function Pill({ value }: { value: unknown }) {

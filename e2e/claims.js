@@ -12,9 +12,11 @@ const results = [];
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   let p = await ctx.newPage();
   const errors = [];
+  // one step asks for something the portal must refuse; the browser logs every refused request, so that one line is expected
+  let refusalExpected = false;
   const watch = (pg) => {
     pg.on('pageerror', e => errors.push('pageerror ' + pg.url() + ' ' + String(e)));
-    pg.on('console', m => m.type() === 'error' && errors.push('console ' + pg.url() + ' ' + m.text()));
+    pg.on('console', m => m.type() === 'error' && !(refusalExpected && /status of 400/.test(m.text())) && errors.push('console ' + pg.url() + ' ' + m.text()));
     // switches file-chooser interception on from the start; without it the first chooser is missed
     pg.on('filechooser', () => {});
   };
@@ -242,9 +244,10 @@ const results = [];
     await p.waitForURL(/\/s\/payments/);
     await p.waitForTimeout(800);
     const text = await p.locator('main').innerText();
-    need(/Blank or copied|Describe it|Use your own AI agent/.test(text), 'no ways to start on the empty product');
+    for (const way of ['Blank or copied', 'Describe it', 'Use your own AI agent', 'Bring a document'])
+      need(text.includes(way), 'the empty product does not offer: ' + way);
     await shot('new-product');
-    return 'lands on /s/payments with three ways to start';
+    return 'lands on /s/payments with four ways to start';
   });
 
   // ---------------------------------------------------------------- new page: template
@@ -626,13 +629,178 @@ const results = [];
     return 'page made with four calls, live table returns ' + (Array.isArray(run.body.body) ? run.body.body.length : Object.keys(run.body.body).length) + ' items';
   });
 
+  // ---------------------------------------------------------------- bring documents in
+  const FX = require('path').join(__dirname, 'fixtures', 'import');
+  const openImport = async () => {
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.getByRole('button', { name: /Bring a document/ }).click();
+    await p.getByText('Drop Markdown or HTML files here').waitFor();
+  };
+  const draft = async (title) => (await api('/v1/pages/' + (await pageByTitle(title)).id)).body.draft;
+
+  await claim('Import', 'Drop Markdown or HTML files and each becomes a draft page: text, tables, callouts, code, the pictures dropped with them, and the links between them', async () => {
+    await openImport();
+    await shot('import-empty');
+    const files = p.locator('input[data-import-files]');
+    await files.setInputFiles([FX + '/workflow-registry.md', FX + '/sandbox.md', FX + '/payments-runbook.html']);
+    await p.locator('[data-import-doc]').nth(2).waitFor();
+    await p.getByText('One picture is missing: flow.png').waitFor();
+    await files.setInputFiles([FX + '/img/flow.png']);
+    await p.getByText('One picture is missing').waitFor({ state: 'detached' });
+    await p.getByText('One table is already in a connected API').waitFor();
+    const titles = await p.locator('[data-import-doc] input').evaluateAll(es => es.map(e => e.value));
+    need(titles.join('|') === 'Workflow registry|Sandbox guide|Payments runbook', 'titles read as ' + titles.join('|'));
+    await shot('import-ready');
+    await p.getByRole('button', { name: 'Create 3 draft pages' }).click();
+    await p.getByText('3 draft pages are in Payments').waitFor();
+    await shot('import-done');
+
+    const reg = await draft('Workflow registry');
+    const table = reg.blocks.find(x => x.type === 'table');
+    need(table && !table.query && table.title === 'Workflows we run' && table.options.rows.length === 3 && table.options.columns.length === 5, 'the table did not come in as a typed table');
+    need(reg.blocks.some(x => x.type === 'callout' && x.options.tone === 'warning' && /90 days/.test(x.markdown)), 'the warning did not become a callout');
+    const text = reg.blocks.filter(x => x.type === 'prose').map(x => x.markdown).join('\n');
+    need(/!\[How a request becomes a resource]\(\/v1\/assets\/[a-f0-9]+\)/.test(text), 'the picture was not moved into the portal');
+    need(text.includes('](/s/payments/sandbox-guide#before-you-publish)'), 'the link to the other document does not point at its new page');
+    need(text.includes('```yaml') && text.includes('1. Bump the version'), 'code or steps were lost');
+    need(reg.summary === 'Which workflows exist, who owns them, and how they are versioned.', 'summary not taken from the front matter');
+    const run = await draft('Payments runbook');
+    need(run.summary === 'What to do when payouts are late.' && run.blocks.some(x => x.type === 'callout' && x.options.tone === 'success')
+      && run.blocks.some(x => x.type === 'table' && x.title === 'Symptoms' && x.options.rows.length === 2), 'the HTML file was not read as a document');
+    need(!JSON.stringify(run).includes('Exported from the old wiki'), 'page furniture came along');
+    const summaries = (await api('/v1/pages')).body.filter(x => ['Workflow registry', 'Sandbox guide', 'Payments runbook'].includes(x.title));
+    need(summaries.length === 3 && summaries.every(x => !x.published), 'imported pages must start as drafts');
+    return '3 drafts: a 3-row table, a warning, a picture stored in the portal, a link to the sandbox page; nothing published';
+  });
+
+  await claim('Import', 'A typed table that a connected API already holds offers to become live; one click, and it shows what the API says (with Undo)', async () => {
+    await p.getByRole('button', { name: /Workflow registry/ }).click();
+    await p.waitForURL(/\/edit\//);
+    const typed = p.locator('[data-typed-table]');
+    await typed.waitFor();
+    const offer = p.locator('[data-live-suggestion]');
+    await offer.waitFor();
+    const said = (await offer.innerText()).replace(/\s+/g, ' ');
+    need(/Platform API/.test(said) && said.includes('“Notes” is not in the API and would be left out'), 'the offer reads: ' + said);
+    await typed.scrollIntoViewIfNeeded();
+    await shot('import-table-typed');
+    await p.getByRole('button', { name: 'Make it live' }).click();
+    await p.getByText('provision-namespace').waitFor();
+    const live = (await p.locator('.editor-block table').innerText()).replace(/\s+/g, ' ');
+    need(/provision-database platform-data 3\.2\.0 active/.test(live) && /provision-vm platform-compute 1\.12\.0 deprecated/.test(live), 'live rows read: ' + live.slice(0, 200));
+    need(!/Notes/i.test(live), 'the column with no match should be gone');
+    await shot('import-table-live', { wait: 300 });
+    await p.getByRole('button', { name: 'Undo' }).click();
+    await typed.waitFor();
+    need((await p.locator('[data-cell="0:2"]').inputValue()) === '3.1.0', 'Undo did not bring the typed rows back');
+    await p.getByRole('button', { name: 'Make it live' }).click();
+    await p.getByText('provision-namespace').waitFor();
+    await p.waitForTimeout(1200);
+    await publish();
+    await go('/s/payments/workflow-registry', 1800);
+    const read = (await p.locator('main table').innerText()).replace(/\s+/g, ' ');
+    need(/provision-topic/.test(read) && /3\.2\.0/.test(read), 'readers do not see the live rows: ' + read.slice(0, 120));
+    need(await p.locator('main img[src^="/v1/assets/"]').evaluate(e => e.naturalWidth > 0), 'the picture does not load for readers');
+    await shot('import-published', { full: true });
+    return 'typed 3 rows (database 3.1.0, vm active); live 6 rows (database 3.2.0, vm deprecated)';
+  });
+
+  await claim('Import', 'Paste a Confluence link: the page is read through the connection for that site, and its pictures are copied into the portal', async () => {
+    // a site the portal has no connection to is refused with the next step spelled out
+    await openImport();
+    refusalExpected = true;
+    await p.getByLabel('Or paste a Confluence link').fill('https://acme.atlassian.net/wiki/spaces/ENG/pages/123456/Runbook');
+    await p.getByRole('button', { name: 'Bring it in' }).click();
+    const refused = (await p.getByRole('alert').innerText()).replace(/\s+/g, ' ');
+    await p.waitForTimeout(300);
+    refusalExpected = false;
+    need(refused.includes('no connection to acme.atlassian.net') && refused.includes('https://acme.atlassian.net/wiki') && refused.includes('Open Connections'), 'the refusal reads: ' + refused);
+    await shot('import-no-connection');
+
+    const sample = (await api('/v1/import')).body.sampleLink;
+    await p.getByLabel('Or paste a Confluence link').fill(sample);
+    await p.getByRole('button', { name: 'Bring it in' }).click();
+    await p.locator('[data-import-doc]').waitFor();
+    need((await p.locator('[data-import-doc] input').inputValue()) === 'Guardrail suites and who owns them', 'title not read from the wiki');
+    need(/1 table · 1 picture · 2 callouts/.test(await p.locator('[data-import-doc]').innerText()), 'the page was summed up as: ' + await p.locator('[data-import-doc]').innerText());
+    await shot('import-wiki-ready');
+    await p.getByRole('button', { name: 'Create draft page' }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.locator('[data-live-suggestion]').waitFor();
+    const d = await draft('Guardrail suites and who owns them');
+    const text = d.blocks.filter(x => x.type === 'prose').map(x => x.markdown).join('\n');
+    need(/!\[[^\]]*]\(\/v1\/assets\/[a-f0-9]+\)/.test(text) && !text.includes('/download/attachments/'), 'the picture still points at the wiki');
+    need(await p.locator('article img[src^="/v1/assets/"]').evaluate(e => e.naturalWidth > 0), 'the copied picture does not load');
+    need(d.blocks.filter(x => x.type === 'callout').map(x => x.options.tone).join() === 'info,critical', 'wiki panels did not become callouts');
+    need(text.includes('```yaml') && /\*\*CURRENT\*\*/.test(text), 'the code macro or the status label was lost');
+    const t = d.blocks.find(x => x.type === 'table');
+    need(t.title === 'Suites we run' && t.options.rows.length === 3 && t.options.rows[1].c3 === '4', 'the wiki table did not come in as typed rows');
+    await shot('import-wiki-editor');
+    // this author keeps the table as typed: the offer goes away, and can be asked for again from the block's menu
+    await p.getByRole('button', { name: 'Keep as typed' }).click();
+    await p.locator('[data-live-suggestion]').waitFor({ state: 'detached' });
+    await p.waitForTimeout(1200);
+    await publish();
+    await go('/s/payments/guardrail-suites-and-who-owns-them', 1500);
+    const read = (await p.locator('main table').innerText()).replace(/\s+/g, ' ');
+    need(/PCI Card data environments 4/.test(read) && !/Network edge/.test(read), 'the typed table changed: ' + read);
+    await shot('import-wiki-published', { full: true });
+    return 'title, 4 sections, 2 callouts, code, and 1 picture now served by the portal; the table was kept as typed';
+  });
+
+  await claim('Editor', 'A table you type: Tab goes across, Enter goes down, spreadsheet cells paste as cells; readers see links and status pills, and search finds its words', async () => {
+    await go('/s/payments');
+    await p.getByRole('button', { name: 'New page' }).first().click();
+    await p.getByRole('button', { name: /Blank page/ }).click();
+    await p.waitForURL(/\/edit\//);
+    await p.getByPlaceholder('Page title').fill('Payments on-call contacts');
+    await p.getByRole('button', { name: /^Add a block/ }).first().click();
+    await p.getByPlaceholder('What do you want to add?').fill('table');
+    await p.waitForTimeout(300);
+    const offered = await p.getByRole('button', { name: /table/i }).allInnerTexts();
+    need(offered.some(o => /^Table\b/.test(o) && /you type/.test(o)) && offered.some(o => /^Live table/.test(o)), 'the + menu offers: ' + offered.join(' / '));
+    await p.keyboard.press('Enter');
+    await p.locator('[data-typed-table]').waitFor();
+    for (const word of ['Team', 'Contact', 'Status']) { await p.keyboard.type(word); await p.keyboard.press('Tab'); }
+    await p.keyboard.type('Payouts'); await p.keyboard.press('Tab');
+    await p.keyboard.type('[#payouts-oncall](https://pay.example.com/oncall)'); await p.keyboard.press('Tab');
+    await p.keyboard.type('healthy'); await p.keyboard.press('Tab');
+    await p.keyboard.type('Refunds'); await p.keyboard.press('Enter');
+    need(await p.locator('[data-typed-table] tbody tr').count() === 3, 'Enter on the last row did not add a row');
+    await p.evaluate(() => navigator.clipboard.writeText('Chargebacks\tpager 4411\tdegraded\nCards\tcards@pay.example.com\tdown'));
+    await p.keyboard.press('Control+V');
+    await p.waitForTimeout(300);
+    need(await p.locator('[data-typed-table] tbody tr').count() === 4, 'pasted cells did not become rows');
+    // the half-typed Refunds row: empty it, and Backspace takes the row away
+    await p.locator('[data-cell="1:0"]').click();
+    await p.keyboard.press('Control+A'); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace');
+    need(await p.locator('[data-typed-table] tbody tr').count() === 3, 'Backspace in an empty row did not remove it');
+    await p.getByLabel('Table title').fill('Who to call');
+    await shot('typed-table');
+    need(await p.locator('[data-live-suggestion]').count() === 0, 'a table no API holds was offered to go live');
+    await p.waitForTimeout(1000);
+    await publish();
+    await go('/s/payments/payments-on-call-contacts', 1500);
+    const rows = await p.locator('main table tbody tr').count();
+    const link = await p.locator('main table a').getAttribute('href');
+    const pills = await p.locator('main table td > span.rounded-full').allInnerTexts();
+    need(rows === 3 && link === 'https://pay.example.com/oncall' && pills.join() === 'healthy,degraded,down', `readers see ${rows} rows, link ${link}, pills ${pills.join()}`);
+    await shot('typed-table-published');
+    const hits = (await api('/v1/search?q=' + encodeURIComponent('pager 4411'))).body;
+    need(hits.some(h => h.title === 'Payments on-call contacts'), 'search does not find words typed into a table');
+    return '3 rows typed and pasted; a link, three status pills, and search finds "pager 4411"';
+  });
+
   await claim('Products', 'The product page lists everything the team made', async () => {
     await go('/s/payments', 1200);
     const nav = await p.locator('nav, aside').first().innerText();
-    for (const t of ['Payments support and on-call', 'Refund a payment', 'Which platform components are healthy right now', 'Guardrail suites at a glance', 'Payment workflows we own', 'Payout schedule'])
+    for (const t of ['Payments support and on-call', 'Refund a payment', 'Which platform components are healthy right now', 'Guardrail suites at a glance', 'Payment workflows we own', 'Payout schedule',
+      'Workflow registry', 'Guardrail suites and who owns them', 'Payments on-call contacts'])
       need(nav.includes(t.slice(0, 22)), 'missing in the product: ' + t);
+    for (const t of ['Sandbox guide', 'Payments runbook']) need(!nav.includes(t), 'a draft is shown to readers: ' + t);
     await shot('product-with-pages');
-    return '6 pages, each made a different way';
+    return '9 pages, made eight different ways; the two imported drafts stay out of sight';
   });
 
   // ---------------------------------------------------------------- phone and dark

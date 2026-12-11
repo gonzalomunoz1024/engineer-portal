@@ -1,4 +1,5 @@
 import type { IconName } from '../components/ui/Icons'
+import { typedTable } from '../lib/typedTable'
 import type { Block, ViewType } from '../types'
 
 export interface Insert {
@@ -17,14 +18,20 @@ export interface Insert {
 
 export type StartAs = 'orderedList' | 'bulletList' | 'divider'
 
-const live = (type: ViewType, label: string, hint: string, icon: IconName): Insert => ({
+/** `menu` is what the + menu calls it when that differs from the title the new block starts with. */
+const live = (type: ViewType, label: string, hint: string, icon: IconName, menu = label): Insert => ({
   key: type,
-  label,
+  label: menu,
   hint,
   icon,
   group: 'live',
   make: () => ({ type, title: label, options: { bind: {} } }),
 })
+
+const blankTable = (): Omit<Block, 'id'> => {
+  const { id: _id, ...table } = typedTable(['', '', ''], [['', '', ''], ['', '', '']])
+  return table
+}
 
 /** Everything the + menu offers, in the order people reach for them. */
 export const INSERTS: Insert[] = [
@@ -34,11 +41,12 @@ export const INSERTS: Insert[] = [
   { key: 'list', label: 'Bulleted list', hint: 'Points in any order', icon: 'list', group: 'write', startAs: 'bulletList', make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'image', label: 'Image or screenshot', hint: 'Upload, or drop a file on the page', icon: 'image', group: 'write', image: true, make: () => ({ type: 'prose', markdown: '' }) },
   { key: 'callout', label: 'Callout', hint: 'A tip, a warning, or a note', icon: 'info', group: 'write', make: () => ({ type: 'callout', markdown: '', options: { tone: 'info' } }) },
+  { key: 'typed-table', label: 'Table', hint: 'Rows and columns you type', icon: 'grid', group: 'write', make: blankTable },
   { key: 'html', label: 'HTML', hint: 'A page or widget from an AI agent', icon: 'layers', group: 'write', make: () => ({ type: 'html', markdown: '' }) },
   { key: 'terminal', label: 'Terminal commands', hint: 'Commands readers copy and run, step by step', icon: 'command', group: 'write',
     make: () => ({ type: 'terminal', markdown: '# What this command does\n', options: {} }) },
   { key: 'divider', label: 'Divider', hint: 'A quiet line between parts', icon: 'minus', group: 'write', startAs: 'divider', make: () => ({ type: 'prose', markdown: '' }) },
-  live('table', 'Table', 'Rows from an API, always current', 'grid'),
+  live('table', 'Table', 'Rows from an API, always current', 'grid', 'Live table'),
   live('status', 'Status grid', 'Green, amber and red at a glance', 'heart-pulse'),
   live('stat', 'Number', 'One big live number', 'gauge'),
   live('chart', 'Chart', 'A line or bars over time', 'pulse'),
@@ -50,5 +58,5 @@ export const INSERTS: Insert[] = [
     make: () => ({ type: 'apicall', query: { connectionId: '', method: 'GET', path: '', params: {} }, options: {} }) },
 ]
 
-/** Blocks a person edits in place. Everything else is a live view configured in the side panel. */
+/** Blocks a person writes in place. Everything else is a live view configured in the side panel. */
 export const isText = (b: Block) => (b.type === 'prose' || b.type === 'callout') && !b.query

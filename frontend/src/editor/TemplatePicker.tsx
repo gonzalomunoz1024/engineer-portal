@@ -8,20 +8,22 @@ import { api } from '../lib/api'
 import { cx } from '../lib/cx'
 import type { Space, Template } from '../types'
 import { AgentKit, type AgentPath } from './AgentKit'
+import { ImportDocs } from './ImportDocs'
 
 /**
  * "New page" starts here. Every published page is a template, so the gallery grows as people
  * write. Capabilities are read from each page's blocks, so a filter like "Screenshots" always
  * shows real examples of that capability.
  */
-export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spaceId?: string; onClose: () => void; begin?: 'templates' | AgentPath }) {
+export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spaceId?: string; onClose: () => void; begin?: 'templates' | 'import' | AgentPath }) {
   const [spaces, setSpaces] = useState<Space[]>([])
   const [templates, setTemplates] = useState<Template[] | null>(null)
   const [cap, setCap] = useState<string>('All')
   const [q, setQ] = useState('')
   const [spaceId, setSpaceId] = useState(initialSpace ?? '')
   const [busy, setBusy] = useState<string>()
-  const [agent, setAgent] = useState<AgentPath | null>(begin && begin !== 'templates' ? begin : null)
+  const [agent, setAgent] = useState<AgentPath | null>(begin === 'devin' || begin === 'own' ? begin : null)
+  const [importing, setImporting] = useState(begin === 'import')
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -80,7 +82,8 @@ export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spac
           <p className="mt-0.5 text-footnote text-tertiary">
             {agent === 'devin' ? 'Say what the page should show. Devin builds it from your live APIs, and you check it before it is created.'
               : agent === 'own' ? 'Your agent builds the page. The portal gives it the look and the live APIs.'
-              : 'Three ways to start. Every one opens in the editor, and nothing is published until you say so.'}
+              : importing ? 'Bring a document you already have. It opens as a draft you can edit, and nothing is published until you say so.'
+              : 'Four ways to start. Every one opens in the editor, and nothing is published until you say so.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -96,12 +99,14 @@ export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spac
         </div>
       </div>
 
-      {agent ? <AgentKit key={agent} choose={false} spaceId={spaceId} initial={agent} useLabel="Create page" onUse={fromAgent} onUseDraft={fromDraft} onBack={() => setAgent(null)} /> : (
+      {importing ? <ImportDocs space={spaces.find((s) => s.id === spaceId)} onBack={() => setImporting(false)} onClose={onClose} />
+        : agent ? <AgentKit key={agent} choose={false} spaceId={spaceId} initial={agent} useLabel="Create page" onUse={fromAgent} onUseDraft={fromDraft} onBack={() => setAgent(null)} /> : (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid gap-3 px-6 pt-5 sm:grid-cols-3">
+          <div className="grid gap-3 px-6 pt-5 sm:grid-cols-2">
             <StartCard icon="plus" title={busy === 'blank' ? 'Creating…' : 'Blank page'} hint="Type like a document. Press + for live data." onClick={() => start()} disabled={!!busy} />
             <StartCard icon="wand" title="Describe it" hint="Devin builds the page from your APIs." onClick={() => setAgent('devin')} disabled={!!busy} />
             <StartCard icon="sparkle" title="Use your own AI agent" hint="Copilot or any agent, with the portal skill." onClick={() => setAgent('own')} disabled={!!busy} />
+            <StartCard icon="doc" title="Bring a document" hint="Markdown, HTML or a Confluence page becomes a draft." onClick={() => setImporting(true)} disabled={!!busy} />
           </div>
 
           <div className="mt-8 flex items-center gap-3 px-6">
@@ -146,7 +151,7 @@ export function TemplatePicker({ spaceId: initialSpace, onClose, begin }: { spac
   )
 }
 
-function StartCard({ icon, title, hint, onClick, disabled }: { icon: 'plus' | 'wand' | 'sparkle'; title: string; hint: string; onClick: () => void; disabled?: boolean }) {
+function StartCard({ icon, title, hint, onClick, disabled }: { icon: 'plus' | 'wand' | 'sparkle' | 'doc'; title: string; hint: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button onClick={onClick} disabled={disabled}
       className="group flex items-start gap-3 rounded-xl border border-stroke-light p-4 text-left transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md">

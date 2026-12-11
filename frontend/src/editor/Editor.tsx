@@ -19,6 +19,8 @@ import type { Block, Connection, Page, PageContent, PageFreshness, Space } from 
 import { VIEW } from '../views/catalog'
 import { Inserter } from './Inserter'
 import { isText, type Insert, type StartAs } from './inserts'
+import { isTypedTable } from '../lib/typedTable'
+import { StaticTable } from './StaticTable'
 import { HtmlFrame } from '../views/HtmlFrame'
 import { BlockPanel } from './LivePanel'
 import { RichText } from './RichText'
@@ -135,7 +137,8 @@ export function Editor() {
       return
     }
     const b: Block = { id: newId(), ...base }
-    if (VIEW[b.type]?.live && b.type !== 'prose' && b.type !== 'callout')
+    // a typed table brings its own rows; every other data view starts by asking where its data comes from
+    if (VIEW[b.type]?.live && b.type !== 'prose' && b.type !== 'callout' && !isTypedTable(b))
       b.query = { connectionId: connections[0]?.id ?? '', method: 'GET', path: '', params: {} }
     insertAt(index, b)
     if (b.query || b.type === 'callout' || b.type === 'html') select(b.id)
@@ -196,7 +199,7 @@ export function Editor() {
 
   const vars = Object.fromEntries(content.variables.map((v) => [v.name, v.defaultValue ?? '']))
   const current = content.blocks.find((b) => b.id === selected)
-  const showPanel = current && (!isText(current) || current.type === 'callout')
+  const showPanel = current && !isTypedTable(current) && (!isText(current) || current.type === 'callout')
   const readerUrl = space && page.published ? `/s/${space.slug}/${page.slug}` : undefined
   const unpublished = !page.published || JSON.stringify(page.published) !== JSON.stringify(page.draft)
 
@@ -329,6 +332,7 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
   const menuRef = useRef<HTMLDivElement>(null)
   useDismiss(menuRef, menu, () => setMenu(false))
   const text = isText(block)
+  const typed = isTypedTable(block)
 
   return (
     <div
@@ -351,10 +355,13 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
         </button>
         {menu && (
           <PopoverPanel className="absolute top-full left-0 z-40 mt-1 w-48 p-1">
-            {!text && <MenuItem icon="sliders" label="Settings" onClick={() => { setMenu(false); onSelect() }} />}
+            {!text && !typed && <MenuItem icon="sliders" label="Settings" onClick={() => { setMenu(false); onSelect() }} />}
+            {typed && block.options?.keepTyped === true && (
+              <MenuItem icon="pulse" label="Look for a matching API" onClick={() => { setMenu(false); onChange({ ...block, options: { ...block.options, keepTyped: undefined } }) }} />
+            )}
             {block.type === 'callout' && <MenuItem icon="sliders" label="Change kind" onClick={() => { setMenu(false); onSelect() }} />}
             <MenuItem icon="copy" label="Duplicate" onClick={() => { setMenu(false); onDuplicate() }} />
-            {!text && block.type !== 'html' && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
+            {!text && !typed && block.type !== 'html' && <MenuItem icon="command" label="Open in API tools" onClick={() => { setMenu(false); onTools() }} />}
             <MenuItem icon="trash" label="Delete" danger onClick={() => { setMenu(false); onDelete() }} />
           </PopoverPanel>
         )}
@@ -369,6 +376,8 @@ function CanvasBlock({ block, vars, selected, autoFocus, startAs, onSelect, onCh
               placeholder="Write something, or press + for images, steps and live data" />
           </div>
         )
+      ) : typed ? (
+        <StaticTable block={block} onChange={onChange} autoFocus={autoFocus} />
       ) : block.type === 'html' ? (
         <HtmlCanvas block={block} vars={vars} selected={selected} onSelect={onSelect} onChange={onChange} onError={onError} />
       ) : (

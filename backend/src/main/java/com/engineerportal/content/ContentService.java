@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
@@ -262,7 +263,19 @@ public class ContentService {
         for (Block b : c.blocks()) {
             if (b.title() != null) sb.append(b.title()).append(' ');
             if (b.markdown() != null) sb.append("html".equals(b.type()) ? htmlText(b.markdown()) : b.markdown()).append(' ');
+            sb.append(typedTable(b));
         }
+        return sb.toString();
+    }
+
+    /** The words of a table someone typed (a table block with its own rows), so search finds them. */
+    static String typedTable(Block b) {
+        if (b.query() != null || b.options() == null || !(b.options().get("rows") instanceof List<?> rows)) return "";
+        StringBuilder sb = new StringBuilder();
+        if (b.options().get("columns") instanceof List<?> cols)
+            for (Object c : cols) if (c instanceof Map<?, ?> m && m.get("label") != null) sb.append(m.get("label")).append(' ');
+        for (Object row : rows)
+            if (row instanceof Map<?, ?> m) m.values().forEach(v -> { if (v != null) sb.append(v).append(' '); });
         return sb.toString();
     }
 

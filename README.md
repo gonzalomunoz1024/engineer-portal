@@ -17,6 +17,8 @@ code, so adding or changing a page never needs a deploy.
 | ![Editor](docs/screenshots/editor.png) | ![Reader](docs/screenshots/reader.png) |
 | **API tools** | **Hub** |
 | ![Studio](docs/screenshots/studio.png) | ![Hub](docs/screenshots/hub.png) |
+| **Bring a document** | **A typed table, about to go live** |
+| ![Bring a document](docs/screenshots/import.png) | ![Make it live](docs/screenshots/make-it-live.png) |
 
 ## What is in it
 
@@ -25,7 +27,9 @@ code, so adding or changing a page never needs a deploy.
 | **Home and products** | The home page, Engineering Portal, is organized by product: search, every product with the team that owns it, and what changed lately. A team adds its product in one step and starts its first page right there. |
 | **Search** | `⌘K` (`Ctrl K` on Windows and Linux), `/`, or the search button on a phone. Words match in any order, one typo is forgiven, titles rank above text, and a match inside a page shows the words around it. |
 | **Reader** | Fast pages whose views load live data and refresh on their own while the page is open. Reader inputs live in the URL (`?team=payments`), text can carry live values (`{{data.path}}`), and every page asks "Was this helpful?". |
-| **New page** | One sheet, three ways to start, then every published page as a template. **Blank page**, **Describe it** (Devin builds the page from your APIs), or **Use your own AI agent**. Or copy any page that already works, filtered by what it shows (steps, screenshots, live table, status grid, chart, reader inputs...). Every way opens in the editor, and nothing is published until you say so. |
+| **New page** | One sheet, four ways to start, then every published page as a template. **Blank page**, **Describe it** (Devin builds the page from your APIs), **Use your own AI agent**, or **Bring a document**. Or copy any page that already works, filtered by what it shows (steps, screenshots, live table, status grid, chart, reader inputs...). Every way opens in the editor, and nothing is published until you say so. |
+| **Bring a document** | Pages you already have become drafts. Drop Markdown or HTML files (several at once, or a whole folder), or paste a Confluence link. Text stays text, a table becomes a table block, a note or warning panel becomes a callout, code keeps its language. Pictures dropped with the files, or attached to the wiki page, are copied into the portal, and links between documents brought in together point at the new pages. You see what each document holds before anything is created. |
+| **Tables** | Two kinds, one look. A **Table** is typed where it stands: Tab goes across, Enter goes down, cells copied from a spreadsheet paste as cells, and a cell can hold a link. A **Live table** reads its rows from an API. When the rows of a typed table are already in a connected API, a line under it offers **Make it live**: one click (with Undo) and the table shows what the API says from then on. **Keep as typed** dismisses the offer. |
 | **Editor** | A writing surface for people who don't code. Click and type, select text for the format bar, press + (or drop an image) to add a block, drag the grip to reorder. A live view is three plain choices in a side panel: where the data comes from, what to show, how to show it; the fields are chosen for you. Autosaves. A new page takes its address from its title and its owner from the product. |
 | **Describe it (Devin)** | Say what the page should show. The composer finds the matching API, takes a real sample, and Devin builds either a page of portal blocks anyone can edit, or one custom HTML page. You see the draft live before the page is created. Without a Devin key a local drafter does the same from the response shape, so the demo works offline. |
 | **Your own AI agent** | Step 1 hands your agent a skill, `GET /v1/agent/skill`: the portal's look, its helper classes, and the live list of APIs it may read. Step 2: drop in the HTML file it returns. Agent pages run in a sandboxed frame with the portal's design tokens and read live data with `portal.get(connection, path)`. |
@@ -94,14 +98,32 @@ curl -X POST localhost:8080/mock/_drift -H 'content-type: application/json' -d '
 - **`POST /v1/invoke` is the authoring tool**, used by the editor and the Studio while a request
   is still being written. When sign-in is added, this is the endpoint to restrict to authors.
 
+- **A wiki is read through a connection, like any other API.** A pasted link is only fetched
+  when a connection exists for that site, with that connection's token. Pictures are only fetched
+  from the same site, and a redirect to a file store is followed without the token.
+
 Authentication is intentionally not included yet.
+
+### Connect Confluence
+
+Add a connection in **Hub → Connections** whose Base URL is the wiki itself, then paste page links
+under **New page → Bring a document**.
+
+| | Base URL | Scheme | The secret variable holds |
+| --- | --- | --- | --- |
+| Confluence Cloud | `https://your-company.atlassian.net/wiki` | `Basic` | `email:api-token`, base64 encoded |
+| Confluence Data Center | `https://wiki.your-company.com` | `Bearer` | a personal access token |
+
+The demo ships a stand-in wiki at `/mock/wiki` so the import can be tried without one; the import
+screen offers its sample page.
 
 ## Architecture
 
 ```
 frontend/  React 19, Vite, Tailwind v4 (Atlas design tokens), JSONata, TipTap, dnd-kit
   pages/      Home, Space (a product), Reader, Hub
-  editor/     the page editor: rich text, the + menu, the live view panel, the New page sheet, uploads, the AI agent kit
+  editor/     the page editor: rich text, the + menu, typed tables, the live view panel, the New page sheet, document import, uploads, the AI agent kit
+  lib/        importDoc (Markdown and HTML to blocks), typedTable, data and transform helpers
   studio/     Studio, Request / Data / View panes, page settings
   views/      the view catalog and its renderers (one renderer per view type)
 
@@ -113,12 +135,17 @@ backend/   Spring Boot 4 WebFlux, reactive MongoDB, Gradle (Kotlin DSL), Java 21
   invoke/       the proxy: variables, secrets, cache; readers run saved blocks     /v1/invoke, /v1/pages/{id}/blocks/{id}/run
   freshness/    shape fingerprints, scheduled checks, scores                       /v1/freshness
   composer/     Devin port + adapter (v1 and v3), local drafter, view contract     /v1/compose
-  demo/         mock platform API and seed content (demo only)                     /mock
+  imports/      a wiki page from its link, and the API that holds a typed table    /v1/import
+  demo/         mock platform API, a stand-in wiki, and seed content (demo only)   /mock
 ```
 
 Everything the screens do goes through that REST API, so a script can do it too: create a page
 (`POST /v1/pages`), write it (`PUT /v1/pages/{id}/draft`), publish it
-(`POST /v1/pages/{id}/publish`), read it (`GET /v1/spaces/{product}/pages/{page}`).
+(`POST /v1/pages/{id}/publish`), read it (`GET /v1/spaces/{product}/pages/{page}`). The import
+has two calls of its own: `POST /v1/import/confluence {url}` answers with a wiki page's title and
+HTML (pictures already copied), and `POST /v1/import/match {columns, rows}` answers with the API
+request that holds a table's rows, or 204 when none does. Turning a document into blocks happens
+in the browser.
 
 Adding a new kind of view is the only change that needs code: add it to
 `frontend/src/views/catalog.ts`, write its renderer, and add the type to
@@ -132,11 +159,11 @@ cd frontend && npm test
 ```
 
 `e2e/claims.js` checks every claim on this page against the running demo in a real browser: it
-adds a product, makes pages every way there is, edits, publishes, breaks an API and watches the
-guardian catch it. Start the demo fresh, then (with [Playwright](https://playwright.dev) installed):
+adds a product, makes pages every way there is, brings documents in, edits, publishes, breaks an
+API and watches the guardian catch it. Start the demo fresh, then (with [Playwright](https://playwright.dev) installed):
 
 ```bash
-node e2e/claims.js                      # 32 claims, about five minutes, screenshots in e2e/out
+node e2e/claims.js                      # 36 claims, about six minutes, screenshots in e2e/out
 python3 e2e/demo.py e2e/out demo.html   # the same run as one scrollable page (needs Pillow)
 ```
 
@@ -144,6 +171,10 @@ python3 e2e/demo.py e2e/out demo.html   # the same run as one scrollable page (n
 
 - **Sign-in and permissions.** There are no accounts. Anyone who can open the portal can edit it.
 - **A checked Devin run.** The Devin connection is unit tested; the demo runs on the local drafter.
+- **A checked Confluence import.** The import has only been run against the demo's stand-in wiki,
+  never against a real Confluence site, so expect rough edges there. It reads one page per link: a
+  whole space, a zip export, Word and PDF files are not read. Wiki macros other than panels, code,
+  status labels and expanders are not understood; whatever text they show comes in as text.
 - **From the plan:** Action blocks and living maps (deferred), glossary hover cards, a message to
   the owner when a page goes stale, drag-to-bind and autocomplete in the API tools, graph and schema
   views, answers inside search.

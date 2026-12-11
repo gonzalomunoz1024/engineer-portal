@@ -1,8 +1,13 @@
-"""Builds the one-page scrollable demo from a check run: python3 e2e/demo.py e2e/out demo.html (needs Pillow)"""
+"""Builds the one-page scrollable demo from a check run: python3 e2e/demo.py e2e/out demo.html (needs Pillow)
+
+A third argument names one chapter, for a page that shows only that part:
+python3 e2e/demo.py e2e/out import.html "Bring what you already have"
+"""
 import sys, json, glob, base64, io, html, re, datetime
 from PIL import Image
 
 src, out = sys.argv[1], sys.argv[2]
+only = sys.argv[3] if len(sys.argv) > 3 else None
 results = json.load(open(src + '/results.json'))
 passed = sum(1 for r in results if r['ok'])
 
@@ -17,8 +22,8 @@ CHAPTERS = [
     ]),
     ('Add your product', 'One step, then a page any way you like.', [
         ('add-product', 'A team adds its product', 'Name, what it does, who owns it, an icon.'),
-        ('new-product', 'Its own home, ready for a first page', 'Blank or copied, described to Devin, or built by your own AI agent.'),
-        ('new-page-sheet', 'One sheet for every way to start', 'Three ways on top. Below, every published page is a template, filtered by what it shows.'),
+        ('new-product', 'Its own home, ready for a first page', 'Blank or copied, described to Devin, built by your own AI agent, or brought in from a document you already have.'),
+        ('new-page-sheet', 'One sheet for every way to start', 'Four ways on top. Below, every published page is a template, filtered by what it shows.'),
     ]),
     ('Write without code', 'The editor looks like the page.', [
         ('template-copy-in-editor', 'Copy a page that works', 'The template opens as your own draft. Nothing is published until you say so.'),
@@ -26,6 +31,19 @@ CHAPTERS = [
         ('editor-live-block-panel', 'Live data in three choices', 'Where it comes from, what to show, how to show it. The fields are chosen for you.'),
         ('editor-dragged', 'Drag to reorder', 'Grab a block by its grip and move it.'),
         ('published-page', 'Publish', 'The address comes from the title, the owner from the product, and a review date is set.'),
+    ]),
+    ('Bring what you already have', 'Old documents become portal pages in one step.', [
+        ('import-empty', 'Drop files, or paste a wiki link', 'Markdown, HTML, a whole folder, or a Confluence page.'),
+        ('import-ready', 'See what each document holds', 'Sections, tables, pictures and callouts, before anything is created. The portal has already noticed that one table is in a connected API.'),
+        ('import-done', 'Drafts, never surprises', 'Each document is a draft to check. Readers see nothing until you publish.'),
+        ('import-table-typed', 'A table someone typed long ago', 'Three workflows, typed into the old document. The portal offers to read them from the API instead.'),
+        ('import-table-live', 'One click, and it is live', 'Six workflows now, and the version and status that had gone stale are right. Undo is one tap away.'),
+        ('import-published', 'What readers get', 'The old document as a portal page: its text, its picture, its warning, and a table that stays current.'),
+        ('import-no-connection', 'A wiki the portal cannot read yet', 'It says what is missing and where to add it.'),
+        ('import-wiki-ready', 'A Confluence page, from its link', 'Read through the connection for that site. Its picture is copied into the portal.'),
+        ('import-wiki-editor', 'Panels, code and pictures come along', 'Wiki panels are callouts and the table is a table. Here too, the API already has the rows.'),
+        ('typed-table', 'Or type a table yourself', 'Tab goes across, Enter goes down, and cells copied from a spreadsheet paste as cells.'),
+        ('typed-table-published', 'Readers see links and status at a glance', ''),
     ]),
     ('Or let an agent build it', 'Devin, or the agent you already use.', [
         ('describe-it', 'Describe it', 'One sentence. Choose a portal page anyone can edit, or one custom HTML page.'),
@@ -37,7 +55,7 @@ CHAPTERS = [
     ('For developers', 'The same portal, with the hood open.', [
         ('studio', 'API tools', 'Request, Data, View. Pick an operation, see the response, bind fields, preview.'),
         ('api-made-page', 'Everything by API', 'This page was created, written and published with four calls.'),
-        ('product-with-pages', 'Six pages, six ways', 'Template, typed, Devin blocks, Devin HTML, own agent, API. They all live together.'),
+        ('product-with-pages', 'Nine pages, eight ways', 'Template, typed, Devin blocks, Devin HTML, own agent, API, a Markdown file, a wiki page. They all live together.'),
     ]),
     ('Stay true', 'The guardian watches every live view.', [
         ('hub-drift', 'An API changed shape', 'The Hub lists the pages that need attention first, in plain words.'),
@@ -55,6 +73,11 @@ CHAPTERS = [
     ]),
 ]
 
+if only:
+    CHAPTERS = [c for c in CHAPTERS if c[0] == only]
+    if not CHAPTERS:
+        sys.exit('no chapter is called ' + only)
+
 files = {re.sub(r'^\d+-', '', f.split('/')[-1][:-4]): f for f in glob.glob(src + '/*.png')}
 
 
@@ -71,7 +94,8 @@ def img(path):
 
 parts, n = [], 0
 for title, lead, shots in CHAPTERS:
-    parts.append(f'<div class="chapter"><h2>{html.escape(title)}</h2><p>{html.escape(lead)}</p></div>')
+    if not only:
+        parts.append(f'<div class="chapter"><h2>{html.escape(title)}</h2><p>{html.escape(lead)}</p></div>')
     row = []
     for slug, t, c in shots:
         if slug not in files:
@@ -98,7 +122,7 @@ rows = ''.join(
     for r in results)
 
 doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Engineering Portal: reviewed end to end</title><style>
+<title>Engineering Portal: {html.escape(only or 'reviewed end to end')}</title><style>
 :root{{color-scheme:light}}
 body{{margin:0;background:#f5f5f7;color:#1d1d1f;font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}}
 header{{max-width:980px;margin:0 auto;padding:96px 24px 24px;text-align:center}}
@@ -130,8 +154,8 @@ tr:first-child td{{border-top:0}}
 footer{{text-align:center;color:#86868b;font-size:14px;padding:40px 24px 80px}}
 @media (max-width:640px){{.area{{display:none}}figure{{padding:28px 16px}}.chapter{{padding:64px 16px 4px}}}}
 </style></head><body>
-<header><h1>Engineering Portal</h1>
-<p>The whole system, reviewed end to end. Every screen below was captured from the portal running locally, during the same run that checked the documentation against it.</p>
+<header><h1>{html.escape(only or 'Engineering Portal')}</h1>
+<p>{html.escape(CHAPTERS[0][1] + ' ' if only else 'The whole system, reviewed end to end. ')}Every screen below was captured from the portal running locally, during the same run that checked the documentation against it.</p>
 <a class="score" href="#checked"><b>{passed} of {len(results)}</b> documented claims pass in a real browser</a></header>
 {''.join(parts)}
 <div class="checked" id="checked"><h2>What was checked</h2>
@@ -141,6 +165,7 @@ footer{{text-align:center;color:#86868b;font-size:14px;padding:40px 24px 80px}}
 <p>Said plainly, so nothing above reads as more than it is.</p>
 <table>
 <tr><td class="area">Not checked</td><td><div class="claim">A real Devin run</div><div class="note">The demo has no Devin key, so the built-in drafter stood in for Devin. The Devin connection itself is covered by unit tests only.</div></td></tr>
+<tr><td class="area">Not checked</td><td><div class="claim">A real Confluence site</div><div class="note">The wiki import ran against the demo's stand-in wiki only. It reads one page per link; a whole space, a zip export, Word and PDF files are not read.</div></td></tr>
 <tr><td class="area">Not built</td><td><div class="claim">Sign-in and permissions</div><div class="note">Anyone who can open the portal can edit it.</div></td></tr>
 <tr><td class="area">Deferred</td><td><div class="claim">Action blocks and living maps</div><div class="note">Features 3 and 5 of the plan, set aside when the scope was chosen.</div></td></tr>
 <tr><td class="area">Not built</td><td><div class="claim">Smaller plan items</div><div class="note">Glossary hover cards, a message to the owner when a page goes stale, drag-to-bind and autocomplete in the API tools, graph and schema views, answers inside search.</div></td></tr>

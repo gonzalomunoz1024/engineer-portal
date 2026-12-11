@@ -87,12 +87,7 @@ public class InvokeService {
             if (hit != null && hit.expires().isAfter(Instant.now())) return Mono.just(hit.result().asCached());
         }
 
-        String secret = Secrets.allowed(c.secretEnv()) ? env.getProperty(c.secretEnv().trim()) : null;
-        if (secret != null) {
-            String header = c.authHeader() == null || c.authHeader().isBlank() ? "Authorization" : c.authHeader();
-            String scheme = c.authScheme() == null ? "Bearer" : c.authScheme().trim();
-            headers.put(header, scheme.isEmpty() ? secret : scheme + " " + secret);
-        }
+        authorize(c, headers);
 
         long started = System.nanoTime();
         WebClient.RequestBodySpec spec = http.method(HttpMethod.valueOf(method)).uri(java.net.URI.create(url))
@@ -121,6 +116,47 @@ public class InvokeService {
                         // still full of live entries: start over rather than grow without bound
                         if (cache.size() > MAX_CACHED) cache.clear();
                     }
+                });
+    }
+
+    /** Adds the connection's secret, read from the environment at call time and never stored. */
+    private void authorize(Connection c, Map<String, String> headers) {
+        String secret = Secrets.allowed(c.secretEnv()) ? env.getProperty(c.secretEnv().trim()) : null;
+        if (secret == null) return;
+        String header = c.authHeader() == null || c.authHeader().isBlank() ? "Authorization" : c.authHeader();
+        String scheme = c.authScheme() == null ? "Bearer" : c.authScheme().trim();
+        headers.put(header, scheme.isEmpty() ? secret : scheme + " " + secret);
+    }
+
+    /** A file fetched from a connection's own host, such as an image attached to a wiki page. */
+    public record Download(byte[] bytes, String contentType) {}
+
+    /**
+     * Fetches a file with the connection's credentials. The address must be on the connection's
+     * host. A redirect is followed once, and without the credentials, because file stores often
+     * hand out a signed address on another host. Answers empty when the file cannot be had.
+     */
+    public Mono<Download> download(Connection c, String url) {
+        if (!sameOrigin(url, c.baseUrl())) return Mono.empty();
+        Map<String, String> headers = new java.util.LinkedHashMap<>();
+        if (c.headers() != null) headers.putAll(c.headers());
+        authorize(c, headers);
+        return fetch(url, headers, true).timeout(limits.timeout()).onErrorResume(e -> Mono.empty());
+    }
+
+    private Mono<Download> fetch(String url, Map<String, String> headers, boolean mayRedirect) {
+        return http.get().uri(java.net.URI.create(url)).headers(h -> headers.forEach(h::set))
+                .exchangeToMono(resp -> {
+                    if (resp.statusCode().is2xxSuccessful()) {
+                        String type = resp.headers().contentType()
+                                .map(t -> t.getType() + "/" + t.getSubtype()).orElse("application/octet-stream");
+                        return resp.bodyToMono(byte[].class).map(bytes -> new Download(bytes, type));
+                    }
+                    String next = resp.headers().asHttpHeaders().getFirst("Location");
+                    boolean redirect = resp.statusCode().is3xxRedirection() && mayRedirect && next != null;
+                    return resp.releaseBody().then(redirect
+                            ? Mono.defer(() -> fetch(java.net.URI.create(url).resolve(next).toString(), Map.of(), false))
+                            : Mono.<Download>empty());
                 });
     }
 

@@ -224,3 +224,29 @@ export interface Template {
   capabilities: string[]
   blocks: number
 }
+
+/** A document read from a wiki link, still as HTML; the browser turns it into blocks. */
+export interface Imported {
+  title: string
+  html: string
+  source: string
+  /** pictures copied into the portal */
+  images: number
+  /** pictures that could not be fetched and still point at the wiki */
+  imagesMissed: number
+}
+
+/** How a typed table could be read from an API instead: the request, where the list is, and the field for each column. */
+export interface TableSuggestion {
+  connectionId: string
+  connectionName: string
+  method: string
+  path: string
+  summary?: string
+  transform?: string
+  columns: Column[]
+  /** headings no field of the API answers to */
+  unmatched: string[]
+  /** how many of the table's values the API also holds */
+  shared: number
+}
