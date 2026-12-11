@@ -1,0 +1,22 @@
+# Java / Gradle
+backend/.gradle/
+backend/build/
+*.class
+
+# Node
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Env
+.env
+.env.*
+
+# End to end check output
+e2e/out/

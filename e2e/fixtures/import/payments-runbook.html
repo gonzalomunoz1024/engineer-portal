@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Payments runbook</title></head>
+<body>
+<nav>Home / Payments / Runbooks</nav>
+<main>
+<h1>Payments runbook</h1>
+<p>What to do when payouts are late.</p>
+<h2>First checks</h2>
+<ul>
+  <li>Is the bank file there?</li>
+  <li>Did the nightly job run? See the <a href="https://pay.example.com/jobs">job board</a>.</li>
+</ul>
+<div class="admonition tip"><p>Most late payouts are a late bank file.</p></div>
+<h2>Symptoms</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Likely cause</th></tr></thead>
+  <tbody>
+    <tr><td>No payouts at all</td><td>The nightly job did not run</td></tr>
+    <tr><td>Some payouts missing</td><td>The bank file was cut short</td></tr>
+  </tbody>
+</table>
+<pre><code class="language-bash">payctl payouts status --date today</code></pre>
+</main>
+<footer>Exported from the old wiki</footer>
+</body>
+</html>

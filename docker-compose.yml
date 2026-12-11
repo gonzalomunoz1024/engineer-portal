@@ -1,0 +1,12 @@
+# Local MongoDB for running the portal against a real database instead of the in-memory demo store.
+#   docker compose up -d
+#   MONGODB_URI=mongodb://localhost:27017 ./gradlew bootRun   (from backend/)
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+volumes:
+  mongo-data:

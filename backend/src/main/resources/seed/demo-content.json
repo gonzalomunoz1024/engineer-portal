@@ -1,0 +1,2650 @@
+{
+  "connections": [
+    {
+      "id": "demo-platform",
+      "name": "Platform API (demo)",
+      "description": "Guardrails, evaluations, exemptions, workflow registry and platform health. Served by the portal's own demo API.",
+      "baseUrl": "{{self}}/mock",
+      "openApiPath": "/openapi.json"
+    }
+  ],
+  "shared": [
+    {
+      "id": "still-stuck",
+      "name": "Still stuck? Page the on-call",
+      "block": {
+        "type": "callout",
+        "markdown": "Still stuck? Page the on-call of the workflow that failed. It is listed under Workflows, [Support model and on-call](/s/workflows/support-model-and-on-call).",
+        "options": {
+          "tone": "info"
+        }
+      }
+    }
+  ],
+  "spaces": [
+    {
+      "slug": "infrastructure-requests",
+      "name": "Infrastructure requests",
+      "icon": "🏗️",
+      "accent": "blue",
+      "order": 0,
+      "tagline": "Request, track, change and troubleshoot infrastructure",
+      "pages": [
+        {
+          "slug": "start-here",
+          "landing": true,
+          "section": null,
+          "order": 0,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started"
+          ],
+          "content": {
+            "title": "Infrastructure requests",
+            "summary": "Everything an app team needs to get infrastructure through guardrails.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Every resource you request is checked against **guardrails** before it is created. Most pass on the first try. When one fails, this space shows you why, and how to fix it or ask for an exemption."
+              },
+              {
+                "type": "stat",
+                "title": "Pass rate, last 24 hours",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations/stats"
+                },
+                "options": {
+                  "bind": {
+                    "value": "passRate"
+                  },
+                  "format": "percent",
+                  "label": "of evaluations passed"
+                }
+              },
+              {
+                "type": "stat",
+                "title": "Open exemptions",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations/stats"
+                },
+                "options": {
+                  "bind": {
+                    "value": "openExemptions"
+                  },
+                  "label": "across all teams"
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "New here? Start with **Request your first resource**. Something went wrong? Go to **Troubleshoot a failed request**.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "request-your-first-resource",
+          "section": null,
+          "order": 1,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started",
+            "how-to"
+          ],
+          "content": {
+            "title": "Request your first resource",
+            "summary": "Pick a resource type, send one request, and get a working resource in minutes.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Every resource is created by a **workflow** that a provider team owns. You send a request, guardrails check it, and the workflow builds it. You never touch the cloud console.\n\n1. Pick a resource type below.\n2. Fill in the request form in the platform console.\n3. Watch it on **Track your requests**. Most finish in a few minutes."
+              },
+              {
+                "type": "diagram",
+                "title": "How a request travels",
+                "markdown": "flowchart LR\n  you([You send a request]) --> check{Guardrails check it}\n  check -- passes --> build[The workflow builds it]\n  check -- denied --> fix[Fix it, or ask for an exemption]\n  fix --> you\n  build --> ready([Your resource is ready])"
+              },
+              {
+                "type": "table",
+                "title": "What you can request",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "type",
+                      "label": "Resource"
+                    },
+                    {
+                      "field": "description",
+                      "label": "What you get"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Checked against"
+                    },
+                    {
+                      "field": "typicalMinutes",
+                      "label": "Usual minutes"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "In the console, open **Requests → New request**:\n\n![The New request form in the platform console](/docs/ui/request-resource.png)\n\n1. Pick the **resource type**, then fill in name, team, environment, region and size.\n2. Press **Submit request**. The console shows which suite will check it and how long it usually takes."
+              },
+              {
+                "type": "callout",
+                "markdown": "Start in **dev**. Production requests need the same fields plus an approved region and a cost-center tag.",
+                "options": {
+                  "tone": "success"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "track-your-requests",
+          "section": null,
+          "order": 2,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "how-to"
+          ],
+          "content": {
+            "title": "Track your requests",
+            "summary": "Every request your team has sent, and where each one is right now.",
+            "blocks": [
+              {
+                "type": "stat",
+                "title": "In flight",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "bind": {
+                    "value": "count"
+                  },
+                  "label": "requests still running"
+                },
+                "transform": "{'count': $count($[status in ['provisioning','retrying','pending-approval']])}"
+              },
+              {
+                "type": "status",
+                "title": "Latest requests",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "bind": {
+                    "name": "resource",
+                    "status": "status",
+                    "detail": "id"
+                  }
+                }
+              },
+              {
+                "type": "table",
+                "title": "All requests",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "id",
+                      "label": "Request"
+                    },
+                    {
+                      "field": "resource",
+                      "label": "Resource"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "environment",
+                      "label": "Env"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "submittedAt",
+                      "label": "Submitted"
+                    }
+                  ]
+                },
+                "transform": "$^(>submittedAt)"
+              },
+              {
+                "type": "callout",
+                "markdown": "A request stuck in **pending-approval** is waiting for a production approver on your team. Anything **failed** or **blocked** has a fix on **Troubleshoot a failed request**.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "change-delete-or-retry-a-resource",
+          "section": null,
+          "order": 3,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "how-to"
+          ],
+          "content": {
+            "title": "Change, delete, or retry a resource",
+            "summary": "Resources change through new requests, never by hand, so they stay compliant.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Every change goes through the resource's page in the console. The platform works out the difference, checks it against guardrails, and applies only what changed.\n\n![A resource page with Edit, Re-apply, Retry and Delete](/docs/ui/resource-actions.png)\n\n1. **Edit** to change a value, such as the size.\n2. **Retry** a failed or blocked request after fixing the cause.\n3. **Delete** removes the resource. In prod, a second approver confirms it."
+              },
+              {
+                "type": "callout",
+                "markdown": "Changes made in the cloud console are reverted or flagged as drift. Always change a resource through a request.",
+                "options": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "type": "table",
+                "title": "Your requests that can be retried",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "id",
+                      "label": "Request"
+                    },
+                    {
+                      "field": "resource",
+                      "label": "Resource"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "submittedAt",
+                      "label": "Submitted"
+                    }
+                  ]
+                },
+                "transform": "$[status in ['failed','blocked']]"
+              },
+              {
+                "type": "shared",
+                "options": {
+                  "sharedId": "still-stuck"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "fix-drift-and-compliance-findings",
+          "section": null,
+          "order": 4,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "troubleshooting"
+          ],
+          "content": {
+            "title": "Fix drift and compliance findings",
+            "summary": "What changed outside the platform, what no longer passes a guardrail, and how to fix each one.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "**Drift** means someone changed a resource outside the platform. **Compliance** findings mean a resource no longer passes a guardrail, often because the guardrail got stricter. Both are checked every night."
+              },
+              {
+                "type": "stat",
+                "title": "Open findings",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/findings",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "bind": {
+                    "value": "open"
+                  },
+                  "label": "for this team"
+                },
+                "transform": "{'open': $count($[status != 'resolved'])}"
+              },
+              {
+                "type": "table",
+                "title": "Findings",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/findings",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "resource",
+                      "label": "Resource"
+                    },
+                    {
+                      "field": "kind",
+                      "label": "Kind"
+                    },
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "finding",
+                      "label": "What is wrong"
+                    },
+                    {
+                      "field": "severity",
+                      "label": "Severity"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "fix",
+                      "label": "How to fix"
+                    }
+                  ]
+                },
+                "transform": "$^(status, severity)"
+              },
+              {
+                "type": "callout",
+                "markdown": "The quickest fix for drift is usually **Re-apply** on the resource's page. It puts the resource back the way the request describes it.",
+                "options": {
+                  "tone": "success"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "when-a-guardrail-drops-your-request",
+          "section": null,
+          "order": 5,
+          "owner": "Risk office",
+          "reviewBy": "2027-02-15",
+          "tags": [
+            "troubleshooting",
+            "guardrails"
+          ],
+          "content": {
+            "title": "When a guardrail drops your request",
+            "summary": "Why a request was denied, and the two ways forward: fix it or ask for an exemption.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Guardrails run before anything is created, so a denied request costs nothing and leaves nothing behind. The denial message names the guardrail and what to change.\n\n1. **Fix the request** and retry it. This is the right answer almost every time.\n2. **Ask for an exemption** when you cannot meet the guardrail yet. Exemptions cover one resource and one guardrail, and they expire on their own."
+              },
+              {
+                "type": "table",
+                "title": "Recent denials for your team",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/denials",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "requestId",
+                      "label": "Request"
+                    },
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "reason",
+                      "label": "Why"
+                    },
+                    {
+                      "field": "fix",
+                      "label": "Change this"
+                    },
+                    {
+                      "field": "deniedAt",
+                      "label": "When"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "timeline",
+                "title": "Your exemptions, by expiry",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/exemptions",
+                  "params": {
+                    "team": "{{team}}"
+                  }
+                },
+                "options": {
+                  "bind": {
+                    "date": "expiresAt",
+                    "title": "guardrail",
+                    "detail": "id",
+                    "kind": "status"
+                  }
+                },
+                "transform": "$[status != 'expired']^(expiresAt)"
+              },
+              {
+                "type": "prose",
+                "markdown": "To ask for an exemption, open **Exemptions → Request an exemption**:\n\n![The Request an exemption form](/docs/ui/request-exemption.png)\n\nRisk reviews exemptions within two working days."
+              }
+            ],
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "troubleshoot-a-failed-request",
+          "section": null,
+          "order": 6,
+          "owner": "Platform team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "troubleshooting"
+          ],
+          "content": {
+            "title": "Troubleshoot a failed request",
+            "summary": "Paste a request id to see each step, where it stopped, and what to do next.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "**{{data.id}}** for **{{data.resource}}** is **{{data.status}}**.",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                }
+              },
+              {
+                "type": "timeline",
+                "title": "What happened",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "options": {
+                  "bind": {
+                    "date": "at",
+                    "title": "step",
+                    "detail": "detail",
+                    "kind": "status"
+                  }
+                },
+                "transform": "steps"
+              },
+              {
+                "type": "keyvalue",
+                "title": "Error and fix",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "transform": "error"
+              },
+              {
+                "type": "table",
+                "title": "Common errors",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/errors"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "code",
+                      "label": "Code"
+                    },
+                    {
+                      "field": "meaning",
+                      "label": "Meaning"
+                    },
+                    {
+                      "field": "fix",
+                      "label": "What to do"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "shared",
+                "options": {
+                  "sharedId": "still-stuck"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "requestId",
+                "label": "Request id",
+                "defaultValue": "REQ-2410"
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Platform team"
+    },
+    {
+      "slug": "guardrails",
+      "name": "Guardrails",
+      "icon": "🛡️",
+      "accent": "violet",
+      "order": 1,
+      "tagline": "Write Rego, build bundles and suites, test policies",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "section": null,
+          "order": 0,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "content": {
+            "title": "Guardrails",
+            "summary": "Write the rules every infrastructure request is checked against.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Guardrails are Rego policies that OPA runs on every request before anything is created. You write them, group them into suites, tune them with configuration, and test them before they reach anyone."
+              },
+              {
+                "type": "status",
+                "title": "Bundles in OPA",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/bundles"
+                },
+                "transform": "$[status != 'superseded']",
+                "options": {
+                  "bind": {
+                    "name": "bundle",
+                    "status": "status",
+                    "detail": "version"
+                  }
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "New here? Start with **Write Rego and build OPA bundles**.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "write-rego-and-build-opa-bundles",
+          "section": null,
+          "order": 1,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
+          "content": {
+            "title": "Write Rego and build OPA bundles",
+            "summary": "Write a guardrail in four steps, then ship it to OPA in a signed bundle.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "A **guardrail** is a Rego policy that runs on every request before anything is created. You write one in four steps in the console's guardrail editor: open **Guardrails → New guardrail** (or **Edit** on an existing one). The live values below are for the guardrail you pick above."
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Describe the document\n\nStart with the **input schema**: the document your policy receives for each request. Pick the resource types it applies to, then list the fields the policy will read. Paste a sample request to fill this in for you.\n\n![The Document step: resource types and input fields](/docs/ui/guardrail-document.png)"
+              },
+              {
+                "type": "table",
+                "title": "Input document",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "field",
+                      "label": "Path"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "required",
+                      "label": "Required"
+                    },
+                    {
+                      "field": "description",
+                      "label": "Meaning"
+                    }
+                  ]
+                },
+                "transform": "inputSchema"
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Add configuration\n\nAdd the **values the policy reads**, such as limits and allowed lists, with a value per environment. Thresholds can then change without new Rego: edit the value and the next request uses it.\n\n![The Configuration step: keys with prod and dev values](/docs/ui/guardrail-configuration.png)"
+              },
+              {
+                "type": "table",
+                "title": "Configuration",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "key",
+                      "label": "Key"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "prod",
+                      "label": "prod"
+                    },
+                    {
+                      "field": "dev",
+                      "label": "dev"
+                    }
+                  ]
+                },
+                "transform": "configuration"
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Wire external API calls\n\nSome decisions need data that is not in the request, such as a key's rotation or a resource's owner. Pick a **reusable external service**, say what to look up, and name where the answer appears. The data is **fetched before the policy runs**, so the policy never calls out itself.\n\n![The External calls step: service, lookup and cache](/docs/ui/guardrail-external-calls.png)"
+              },
+              {
+                "type": "status",
+                "title": "External calls",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/guardrails/{{guardrail}}"
+                },
+                "transform": "externalCalls",
+                "options": {
+                  "bind": {
+                    "name": "service",
+                    "status": "status",
+                    "detail": "as"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Write the policy\n\nWrite the Rego in the editor, reading `input`, `data.config` and `data.external`. Return **allow**, and **deny messages a person can act on**: each one says what is wrong and what to change. Try it against a sample request before you save.\n\n![The Policy step: Rego editor and a sample request returning a deny message](/docs/ui/guardrail-policy.png)"
+              },
+              {
+                "type": "code",
+                "title": "Live policy source",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/policies/{{guardrail}}"
+                },
+                "transform": "source",
+                "options": {
+                  "language": "rego"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## Then build the bundle\n\nWhen the tests pass, the guardrail ships to OPA in a signed bundle from the bundle's page:\n\n![A bundle page with Build and sign and Publish to canary](/docs/ui/publish-bundle.png)\n\n1. **Build and sign** runs every test and signs the bundle.\n2. **Publish to canary** sends it to OPA for a day before it goes to stable."
+              },
+              {
+                "type": "table",
+                "title": "Bundles",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/bundles"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "bundle",
+                      "label": "Bundle"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "guardrails",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "signed",
+                      "label": "Signed"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "publishedAt",
+                      "label": "Published"
+                    }
+                  ]
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "guardrail",
+                "label": "Guardrail",
+                "defaultValue": "encryption-at-rest"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "build-suites",
+          "section": null,
+          "order": 2,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "content": {
+            "title": "Build suites",
+            "summary": "Group guardrails into suites so consumers check against one name.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "A **suite** is a named set of guardrails with a scope. Consumers evaluate against a suite, so adding a guardrail to a suite applies it to everyone who uses that suite. Every resource gets **baseline**. Other suites add rules for specific kinds of data or exposure."
+              },
+              {
+                "type": "table",
+                "title": "Suites",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/suites"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Suite"
+                    },
+                    {
+                      "field": "scope",
+                      "label": "Applies to"
+                    },
+                    {
+                      "field": "guardrailCount",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "owner",
+                      "label": "Owner"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "Open **Suites**, pick a suite (or create one), and tick the guardrails it includes:\n\n![The suite editor with guardrails and Block or Warn](/docs/ui/edit-suite.png)\n\n1. Choose the suite it **extends**, usually Baseline.\n2. Tick guardrails and set each to **Block** or **Warn**.\n3. **Save suite**."
+              },
+              {
+                "type": "callout",
+                "markdown": "Adding a guardrail to a suite can deny requests that passed yesterday. Add it with `enforcement: warn` first, then switch it to `block` after a week.",
+                "options": {
+                  "tone": "warning"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "configurations",
+          "section": null,
+          "order": 3,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "content": {
+            "title": "Configurations",
+            "summary": "The values guardrails read at runtime, per environment, without a code change.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Guardrails read their limits from configuration, so a threshold can differ between dev and prod without a new bundle. A change takes effect within a minute and is recorded in the audit log."
+              },
+              {
+                "type": "table",
+                "title": "Configuration",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/configurations",
+                  "params": {
+                    "environment": "{{environment}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "key",
+                      "label": "Key"
+                    },
+                    {
+                      "field": "value",
+                      "label": "Value"
+                    },
+                    {
+                      "field": "environment",
+                      "label": "Environment"
+                    },
+                    {
+                      "field": "updatedAt",
+                      "label": "Changed"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "In Rego, read a value from `data.config`:\n\n```rego\nallowed := data.config[\"approved-regions\"].allowedRegions\n```"
+              }
+            ],
+            "variables": [
+              {
+                "name": "environment",
+                "label": "Environment",
+                "defaultValue": "prod"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "reusable-external-services",
+          "section": null,
+          "order": 4,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "content": {
+            "title": "Reusable external services",
+            "summary": "Shared lookups any guardrail can call, so no two policies rebuild the same client.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Some decisions need data that is not in the request, such as who owns a resource or whether a key is rotated. Call a shared service instead of writing your own `http.send`. Responses are cached for the time shown."
+              },
+              {
+                "type": "status",
+                "title": "Service health",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/external-services"
+                },
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "purpose"
+                  }
+                }
+              },
+              {
+                "type": "table",
+                "title": "Services",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/external-services"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Service"
+                    },
+                    {
+                      "field": "call",
+                      "label": "Call it with"
+                    },
+                    {
+                      "field": "latencyMs",
+                      "label": "Latency (ms)"
+                    },
+                    {
+                      "field": "cacheSeconds",
+                      "label": "Cache (s)"
+                    },
+                    {
+                      "field": "usedByGuardrails",
+                      "label": "Used by"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "If a service is down, guardrails fail closed and deny the request. Keep calls few and rely on the cache.",
+                "options": {
+                  "tone": "warning"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "test-policies-before-publishing",
+          "section": null,
+          "order": 5,
+          "owner": "Guardrails team",
+          "reviewBy": "2027-02-15",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
+          "content": {
+            "title": "Test policies before publishing",
+            "summary": "Run the tests, read the coverage, and publish to canary before anyone depends on it.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "The release candidate **{{data.bundle}}** has **{{data.passed}}** passing and **{{data.failed}}** failing tests for **{{data.guardrail}}**, with {{data.coverage}}% coverage.",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/policy-tests",
+                  "params": {
+                    "guardrail": "{{guardrail}}"
+                  }
+                }
+              },
+              {
+                "type": "table",
+                "title": "Test cases",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/policy-tests",
+                  "params": {
+                    "guardrail": "{{guardrail}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "test",
+                      "label": "Test"
+                    },
+                    {
+                      "field": "description",
+                      "label": "Checks that it"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Result"
+                    },
+                    {
+                      "field": "durationMs",
+                      "label": "ms"
+                    }
+                  ]
+                },
+                "transform": "cases^(status)"
+              },
+              {
+                "type": "prose",
+                "markdown": "Before you publish, open the guardrail's **Tests** tab:\n\n![The Tests tab with unit tests and a replay of real requests](/docs/ui/test-policies.png)\n\n1. **Run tests**. They must pass with at least 80% coverage.\n2. **Replay last 7 days** to see which real requests the change would now deny.\n3. **Publish to canary** and watch denials for a day.\n4. **Promote to stable**."
+              }
+            ],
+            "variables": [
+              {
+                "name": "guardrail",
+                "label": "Guardrail",
+                "defaultValue": "encryption-at-rest"
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Guardrails team"
+    },
+    {
+      "slug": "workflows",
+      "name": "Workflows",
+      "icon": "🧩",
+      "accent": "orange",
+      "order": 2,
+      "tagline": "Build, version and support the workflows that create infrastructure",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "section": null,
+          "order": 0,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "content": {
+            "title": "Workflows",
+            "summary": "Publish workflows that turn requests into real infrastructure.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Provider teams publish **workflows** to the registry. App teams request resources, and your workflow builds them. The platform runs guardrails, tracks status and routes failures to your on-call."
+              },
+              {
+                "type": "status",
+                "title": "Workflows",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows"
+                },
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "version"
+                  }
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "New here? Start with **Your first workflow**.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "your-first-workflow",
+          "section": null,
+          "order": 1,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "tags": [
+            "getting started",
+            "how-to"
+          ],
+          "content": {
+            "title": "Your first workflow",
+            "summary": "Four steps from nothing to a guarded resource app teams can request.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "A **workflow** turns a request into a real resource. Getting your first one live takes four steps in the console. The platform then handles requests, guardrails, retries and status for you."
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Create the resource type\n\nThe **resource type** is what app teams will see and request. Open **Resource types → New resource type**, name it, and list the fields a team fills in.\n\n![The New resource type form with its fields](/docs/ui/create-resource-type.png)"
+              },
+              {
+                "type": "table",
+                "title": "Resource types today",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "type",
+                      "label": "Resource type"
+                    },
+                    {
+                      "field": "description",
+                      "label": "What teams get"
+                    },
+                    {
+                      "field": "workflow",
+                      "label": "Built by"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Checked against"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Connect credentials\n\nYour workflow needs a way into the cloud or service it provisions in. Open **Credentials → Connect credentials**, pick the provider and the role or token to use, and choose the environments. Press **Test connection** before you save. Secrets stay in the vault, and workflows only get a reference.\n\n![The Connect credentials form with a passing connection test](/docs/ui/connect-credentials.png)"
+              },
+              {
+                "type": "table",
+                "title": "Connected credentials",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/credentials"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Name"
+                    },
+                    {
+                      "field": "provider",
+                      "label": "Provider"
+                    },
+                    {
+                      "field": "owner",
+                      "label": "Owner"
+                    },
+                    {
+                      "field": "environments",
+                      "label": "Environments"
+                    },
+                    {
+                      "field": "usedBy",
+                      "label": "Used by"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Credentials marked **expiring** stop working soon. Renew them before your workflow's requests start failing.",
+                "options": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Build a workflow that uses the resource type\n\nOpen **Workflows → New workflow**. Pick the resource type from step 1 and the credentials from step 2, then add the steps that create the resource. Save it as a draft.\n\n![The New workflow screen with resource type, credentials and steps](/docs/ui/build-workflow.png)"
+              },
+              {
+                "type": "table",
+                "title": "Workflows in the registry",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Workflow"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "owner",
+                      "label": "Owner"
+                    },
+                    {
+                      "field": "consumers",
+                      "label": "Teams using it"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Use one of these as a template. **provision-bucket** is the smallest.",
+                "options": {
+                  "tone": "success"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Add guardrails\n\nNow take the **policy bundles** that guardrail authors built and attach them to your workflow. On the workflow's **Guardrails** tab, tick each bundle, set it to **Block** or **Warn**, and choose whether it runs before or after provisioning. Every request for your resource type is then checked by those guardrails. When it works, **Test in sandbox**, then publish it.\n\n![The workflow Guardrails tab with policy bundles ticked](/docs/ui/add-guardrails.png)"
+              },
+              {
+                "type": "table",
+                "title": "Bundles you can attach",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/bundles"
+                },
+                "transform": "$[status != 'superseded']",
+                "options": {
+                  "columns": [
+                    {
+                      "field": "bundle",
+                      "label": "Bundle"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "guardrails",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "signed",
+                      "label": "Signed"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Attach **canary** bundles only in dev. For the details of overrides and enforcement, see **Attach guardrails to your workflow**.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "workflow-contract-and-schema-reference",
+          "section": null,
+          "order": 2,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "tags": [
+            "reference"
+          ],
+          "content": {
+            "title": "Workflow contract and schema reference",
+            "summary": "The inputs, outputs and limits a workflow promises its consumers.",
+            "blocks": [
+              {
+                "type": "keyvalue",
+                "title": "Contract",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/{{workflow}}/contract"
+                }
+              },
+              {
+                "type": "table",
+                "title": "Input fields",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/{{workflow}}/schema"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "field",
+                      "label": "Field"
+                    },
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "required",
+                      "label": "Required"
+                    },
+                    {
+                      "field": "description",
+                      "label": "Description"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Adding an optional field is a minor version. Removing or renaming a field is a major version and needs a deprecation window.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "workflow",
+                "label": "Workflow",
+                "defaultValue": "provision-database"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "versioning-and-deprecation",
+          "section": null,
+          "order": 3,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "content": {
+            "title": "Versioning and deprecation",
+            "summary": "How versions are numbered, how long each is supported, and how retirement works.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Workflows use semantic versioning. Consumers pin a major version. The platform supports the **current** version and the one before it. A **deprecated** version keeps working for 90 days, and consumers get weekly reminders. After that it is **retired** and requests fail with `VERSION_RETIRED`."
+              },
+              {
+                "type": "timeline",
+                "title": "Versions",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/{{workflow}}/versions"
+                },
+                "options": {
+                  "bind": {
+                    "date": "releasedAt",
+                    "title": "version",
+                    "detail": "notes",
+                    "kind": "status"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "To deprecate a version, open the workflow's **Versions** and choose **Deprecate**:\n\n![The Deprecate dialog with a sunset date](/docs/ui/deprecate-version.png)"
+              }
+            ],
+            "variables": [
+              {
+                "name": "workflow",
+                "label": "Workflow",
+                "defaultValue": "provision-database"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "local-testing-and-sandbox",
+          "section": null,
+          "order": 4,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "content": {
+            "title": "Local testing and sandbox",
+            "summary": "Run your workflow on your laptop first, then in a sandbox against real guardrails.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Run your workflow from **Sandbox** in the console. Choose a sandbox for real guardrails, or **Run locally** against a fake cloud only.\n\n![The Run in the sandbox screen](/docs/ui/sandbox-run.png)\n\nSandboxes reset every night, so nothing you create there lasts."
+              },
+              {
+                "type": "status",
+                "title": "Sandboxes",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/sandbox"
+                },
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "detail"
+                  }
+                }
+              },
+              {
+                "type": "table",
+                "title": "Recent sandbox runs",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/sandbox/runs",
+                  "params": {
+                    "workflow": "{{workflow}}"
+                  }
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "run",
+                      "label": "Run"
+                    },
+                    {
+                      "field": "workflow",
+                      "label": "Workflow"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Result"
+                    },
+                    {
+                      "field": "durationSeconds",
+                      "label": "Seconds"
+                    },
+                    {
+                      "field": "startedAt",
+                      "label": "Started"
+                    }
+                  ]
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "workflow",
+                "label": "Workflow",
+                "defaultValue": ""
+              }
+            ]
+          }
+        },
+        {
+          "slug": "attach-guardrails-to-your-workflow",
+          "section": null,
+          "order": 5,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "tags": [
+            "how-to",
+            "guardrails"
+          ],
+          "content": {
+            "title": "Attach guardrails to your workflow",
+            "summary": "Choose which suites run on your workflow's requests, and whether they block or warn.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "A workflow declares the suites that apply to it in its contract. Every request is checked against those suites **before provisioning**. Some guardrails also check the finished resource **after provisioning**. Each guardrail either **blocks** the request or only **warns**."
+              },
+              {
+                "type": "table",
+                "title": "Attached guardrails",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/{{workflow}}/guardrails"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "From suite"
+                    },
+                    {
+                      "field": "enforcement",
+                      "label": "Enforcement"
+                    },
+                    {
+                      "field": "stage",
+                      "label": "Runs"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "Turn suites on and off on the workflow's **Guardrails** page, and relax single guardrails to **Warn** in dev:\n\n![The workflow Guardrails page with suite toggles](/docs/ui/attach-guardrails.png)"
+              },
+              {
+                "type": "callout",
+                "markdown": "You can relax a guardrail to warn only in dev. In prod, Guardrail authors own enforcement.",
+                "options": {
+                  "tone": "warning"
+                }
+              }
+            ],
+            "variables": [
+              {
+                "name": "workflow",
+                "label": "Workflow",
+                "defaultValue": "provision-database"
+              }
+            ]
+          }
+        },
+        {
+          "slug": "support-model-and-on-call",
+          "section": null,
+          "order": 6,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-02-20",
+          "tags": [
+            "on-call"
+          ],
+          "content": {
+            "title": "Support model and on-call",
+            "summary": "Who answers when a workflow breaks, how fast, and how to reach them.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "The team that publishes a workflow owns it in production, including on-call. Platform SRE owns the shared services: Orchestrator, Registry and OPA."
+              },
+              {
+                "type": "table",
+                "title": "On call now",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/oncall"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "team",
+                      "label": "Team"
+                    },
+                    {
+                      "field": "owns",
+                      "label": "Owns"
+                    },
+                    {
+                      "field": "primary",
+                      "label": "Primary"
+                    },
+                    {
+                      "field": "secondary",
+                      "label": "Secondary"
+                    },
+                    {
+                      "field": "channel",
+                      "label": "Channel"
+                    },
+                    {
+                      "field": "handoverAt",
+                      "label": "Hands over"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "table",
+                "title": "Severity and response",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/support/tiers"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "severity",
+                      "label": "Severity"
+                    },
+                    {
+                      "field": "meaning",
+                      "label": "Meaning"
+                    },
+                    {
+                      "field": "response",
+                      "label": "Response"
+                    },
+                    {
+                      "field": "channel",
+                      "label": "Reach them by"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "Before you publish, set up a rotation with at least two people and a Slack channel. The registry will not accept a workflow without them.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "workflow-catalog",
+          "order": 7,
+          "owner": "Workflow registry team",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Workflow catalog",
+            "summary": "Every workflow you can build on, who owns it, and how many teams use it. Built by an AI agent from the portal skill.",
+            "blocks": [
+              {
+                "type": "html",
+                "markdown": "<!doctype html>\n<html>\n<head>\n  <title>Workflow catalog</title>\n  <style>\n    .stats { display: flex; gap: 40px; margin: 4px 0 32px; }\n    .tools { display: flex; gap: 8px; margin: 0 0 16px; align-items: center; }\n    .tools input { flex: 1; }\n    .seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 2px; }\n    .seg button { border: 0; background: transparent; padding: 5px 12px; }\n    .seg button[aria-pressed=\"true\"] { background: var(--surface); box-shadow: var(--shadow); }\n    .wf { display: flex; flex-direction: column; gap: 10px; }\n    .wf .name { font-weight: 600; }\n    .wf .meta { display: flex; justify-content: space-between; align-items: center; }\n    .bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }\n    .bar span { display: block; height: 100%; background: var(--accent); }\n    .empty { padding: 32px 0; text-align: center; }\n  </style>\n</head>\n<body>\n  <div class=\"stats\">\n    <div><div class=\"stat\" id=\"count\"><span class=\"skeleton\" style=\"display:inline-block;width:2ch\"></span></div><div class=\"stat-label\">Workflows</div></div>\n    <div><div class=\"stat\" id=\"consumers\">–</div><div class=\"stat-label\">Teams using them</div></div>\n    <div><div class=\"stat\" id=\"deprecated\">–</div><div class=\"stat-label\">Deprecated</div></div>\n  </div>\n\n  <div class=\"tools\">\n    <input id=\"q\" placeholder=\"Find a workflow or owner\" aria-label=\"Find a workflow\">\n    <div class=\"seg\" role=\"group\" aria-label=\"Show\">\n      <button data-f=\"all\" aria-pressed=\"true\">All</button>\n      <button data-f=\"active\" aria-pressed=\"false\">Active</button>\n      <button data-f=\"deprecated\" aria-pressed=\"false\">Deprecated</button>\n    </div>\n  </div>\n\n  <div class=\"grid\" id=\"list\">\n    <div class=\"card skeleton\" style=\"height:120px\"></div>\n    <div class=\"card skeleton\" style=\"height:120px\"></div>\n    <div class=\"card skeleton\" style=\"height:120px\"></div>\n  </div>\n\n  <p class=\"small\" style=\"margin-top:20px\">Live from the workflow registry. Bars show how many teams use each workflow.</p>\n\n  <script>\n    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }\n    let all = [], filter = 'all'\n\n    function draw() {\n      const q = document.getElementById('q').value.trim().toLowerCase()\n      const max = Math.max(1, ...all.map((w) => w.consumers))\n      const shown = all.filter((w) => (filter === 'all' || w.status === filter) && (!q || (w.name + ' ' + w.owner).toLowerCase().includes(q)))\n      const list = document.getElementById('list')\n      list.replaceChildren()\n      if (!shown.length) { list.append(el('p', 'muted empty', 'No workflows match.')); return }\n      for (const w of shown) {\n        const card = el('div', 'card wf')\n        const meta = el('div', 'meta')\n        meta.append(el('span', 'small', 'v' + w.version + ' · ' + w.owner), el('span', 'pill ' + (w.status === 'active' ? 'ok' : 'warn'), w.status))\n        const bar = el('div', 'bar'); const fill = el('span'); fill.style.width = (100 * w.consumers / max) + '%'; bar.append(fill)\n        card.append(el('div', 'name', w.name), meta, bar, el('div', 'small', w.consumers + ' teams · ' + w.suite + ' guardrails'))\n        list.append(card)\n      }\n    }\n\n    document.getElementById('q').addEventListener('input', draw)\n    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {\n      filter = b.dataset.f\n      document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))\n      draw()\n    }))\n\n    portal.get('demo-platform', '/workflows').then((data) => {\n      all = (Array.isArray(data) ? data : []).sort((a, b) => b.consumers - a.consumers)\n      document.getElementById('count').textContent = all.length\n      document.getElementById('consumers').textContent = all.reduce((n, w) => n + w.consumers, 0)\n      document.getElementById('deprecated').textContent = all.filter((w) => w.status === 'deprecated').length\n      draw()\n    }).catch((err) => {\n      document.getElementById('list').replaceChildren(el('p', 'callout bad', 'Could not load workflows: ' + err.message))\n    })\n  </script>\n</body>\n</html>\n"
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Workflow registry team"
+    },
+    {
+      "slug": "platform-operations",
+      "name": "Platform operations",
+      "icon": "📟",
+      "accent": "green",
+      "order": 3,
+      "tagline": "Health, observability and alerting",
+      "pages": [
+        {
+          "slug": "health",
+          "landing": true,
+          "order": 0,
+          "owner": "Platform SRE",
+          "reviewBy": "2027-01-31",
+          "tags": [
+            "on-call"
+          ],
+          "content": {
+            "title": "Health, observability and alerting",
+            "summary": "The platform right now, then the last two weeks.",
+            "blocks": [
+              {
+                "type": "status",
+                "title": "Components",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/platform/health"
+                },
+                "transform": "components",
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "latencyMs"
+                  },
+                  "detailSuffix": " ms"
+                }
+              },
+              {
+                "type": "chart",
+                "title": "Evaluations per day",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations/stats"
+                },
+                "transform": "trend",
+                "options": {
+                  "kind": "bar",
+                  "bind": {
+                    "x": "day",
+                    "y": "passed",
+                    "y2": "failed"
+                  },
+                  "labels": {
+                    "y": "Passed",
+                    "y2": "Failed"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Platform SRE"
+    },
+    {
+      "slug": "kubernetes",
+      "name": "Kubernetes",
+      "tagline": "Clusters, namespaces and deploying your services",
+      "icon": "☸️",
+      "accent": "blue",
+      "order": 4,
+      "kind": "product",
+      "owner": "Platform K8s team",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "Platform K8s team",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Kubernetes",
+            "summary": "Run your services on the platform's EKS clusters.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We run the shared EKS clusters, one per environment and region. You get a namespace through **Infrastructure requests**, then deploy into it with `kubectl` or your CI.\n\nNew here? Start with **Deploy your first service with kubectl**."
+              },
+              {
+                "type": "status",
+                "title": "Clusters",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/clusters"
+                },
+                "options": {
+                  "bind": {
+                    "name": "name",
+                    "status": "status",
+                    "detail": "environment"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "deploy-your-first-service-with-kubectl",
+          "order": 1,
+          "section": "Primers",
+          "owner": "Platform K8s team",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "getting started",
+            "primer"
+          ],
+          "content": {
+            "title": "Deploy your first service with kubectl",
+            "summary": "From an empty laptop to a running, reachable service on the platform's Kubernetes, in ten steps and about 20 minutes.",
+            "variables": [
+              {
+                "name": "cluster",
+                "label": "Cluster",
+                "defaultValue": "dev-eu-1"
+              },
+              {
+                "name": "region",
+                "label": "Region",
+                "defaultValue": "eu-west-1"
+              },
+              {
+                "name": "namespace",
+                "label": "Your namespace",
+                "defaultValue": "payments-dev"
+              },
+              {
+                "name": "app",
+                "label": "App name",
+                "defaultValue": "hello-api"
+              },
+              {
+                "name": "image",
+                "label": "Image",
+                "defaultValue": "ghcr.io/acme/hello-api:1.4.2"
+              }
+            ],
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "You will install `kubectl`, sign in to a cluster, deploy a small HTTP service into your namespace, call it, ship a new version, roll it back, and clean up.\n\n**Fill in the boxes above first.** Every command on this page uses your answers, so what you copy is ready to run. Tick each step when it works; your progress is saved in this browser.\n\n**You need:** a terminal (macOS, Linux or Windows), an AWS sign-in for the platform account, and a namespace. No namespace yet? Request a `k8s-namespace` under **Infrastructure requests** first; it takes about 4 minutes."
+              },
+              {
+                "type": "table",
+                "title": "Clusters you can deploy to",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/clusters"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Cluster"
+                    },
+                    {
+                      "field": "environment",
+                      "label": "Environment"
+                    },
+                    {
+                      "field": "region",
+                      "label": "Region"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Kubernetes"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "cpuUsedPercent",
+                      "label": "CPU used %"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Install kubectl\n\n`kubectl` is the command-line tool for Kubernetes. Install a version within one minor version of the cluster (the table above shows each cluster's version)."
+              },
+              {
+                "type": "terminal",
+                "markdown": "",
+                "options": {
+                  "output": "Client Version: v1.31.2\nKustomize Version: v5.4.2",
+                  "variants": [
+                    {
+                      "label": "macOS",
+                      "script": "# Install with Homebrew\nbrew install kubectl\n# Check it works\nkubectl version --client"
+                    },
+                    {
+                      "label": "Linux",
+                      "script": "# Download the binary for your CPU\ncurl -LO \"https://dl.k8s.io/release/v1.31.2/bin/linux/amd64/kubectl\"\n# Install it on your PATH\nsudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl\n# Check it works\nkubectl version --client"
+                    },
+                    {
+                      "label": "Windows",
+                      "script": "# Install with winget\nwinget install -e --id Kubernetes.kubectl\n# Check it works\nkubectl version --client"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. Sign in to the cluster\n\nThe platform's clusters run on Amazon EKS. Sign in to AWS once, then let the AWS CLI write the cluster into your kubeconfig."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Sign in with your company account (opens a browser)\naws sso login --profile platform\n# Add the cluster to ~/.kube/config\naws eks update-kubeconfig --name {{cluster}} --region {{region}} --profile platform\n# Confirm who you are to the cluster\nkubectl auth whoami",
+                "options": {
+                  "output": "Added new context arn:aws:eks:{{region}}:123456789012:cluster/{{cluster}} to /Users/you/.kube/config\nATTRIBUTE   VALUE\nUsername    you@acme.com\nGroups      [platform:developers system:authenticated]"
+                }
+              },
+              {
+                "type": "callout",
+                "markdown": "**Forbidden or Unauthorized?** Your SSO session expired. Run `aws sso login --profile platform` again. If it still fails, you are not in a group for this cluster: ask in **#platform-k8s** with the cluster name.",
+                "options": {
+                  "tone": "warning"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Work in your namespace\n\nSet your namespace as the default, so you never deploy into someone else's by accident."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl config set-context --current --namespace={{namespace}}\nkubectl get namespace {{namespace}}\n# What you are allowed to do here\nkubectl auth can-i create deployments",
+                "options": {
+                  "output": "Context \"arn:aws:eks:{{region}}:123456789012:cluster/{{cluster}}\" modified.\nNAME              STATUS   AGE\n{{namespace}}     Active   12d\nyes"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Write the manifest\n\nA **Deployment** keeps your pods running; a **Service** gives them one stable address. `kubectl` can write both for you."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# A Deployment with two replicas of your image\nkubectl create deployment {{app}} --image={{image}} --replicas=2 --port=8080 --dry-run=client -o yaml > {{app}}.yaml\n# Separate the two documents\necho \"---\" >> {{app}}.yaml\n# A Service in front of it, on port 80\nkubectl create service clusterip {{app}} --tcp=80:8080 --dry-run=client -o yaml >> {{app}}.yaml\n# Read what you are about to deploy\ncat {{app}}.yaml",
+                "options": {}
+              },
+              {
+                "type": "callout",
+                "markdown": "**Add resource limits.** The platform's admission policy rejects pods without CPU and memory limits. Open `{{vars.app}}.yaml` and add this under the container:\n\n```yaml\nresources:\n  requests: { cpu: 100m, memory: 128Mi }\n  limits:   { cpu: 500m, memory: 256Mi }\n```",
+                "options": {
+                  "tone": "info"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 5. Check it before you apply\n\nA server-side dry run sends the manifest through every admission policy without creating anything. It is the fastest way to find a mistake."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl apply -f {{app}}.yaml --dry-run=server\nkubectl diff -f {{app}}.yaml",
+                "options": {
+                  "output": "deployment.apps/{{app}} created (server dry run)\nservice/{{app}} created (server dry run)"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 6. Deploy\n\nApply the manifest, then wait for the rollout. `rollout status` returns when every replica is ready, or fails after the timeout."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl apply -f {{app}}.yaml\nkubectl rollout status deployment/{{app}} --timeout=120s",
+                "options": {
+                  "output": "deployment.apps/{{app}} created\nservice/{{app}} created\nWaiting for deployment \"{{app}}\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"{{app}}\" successfully rolled out"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 7. See it running"
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl get pods -l app={{app}} -o wide\n# The last lines your service logged\nkubectl logs deployment/{{app}} --tail=20",
+                "options": {
+                  "output": "NAME                         READY   STATUS    RESTARTS   AGE   NODE\n{{app}}-7c9d6b8f5d-4qk2x    1/1     Running   0          41s   ip-10-0-3-17\n{{app}}-7c9d6b8f5d-r8m6t    1/1     Running   0          41s   ip-10-0-5-102\nlistening on :8080"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 8. Call it\n\nForward a local port to the Service, then call it from a **second terminal**. Leave the first one running."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Terminal 1: forward localhost:8080 to the Service\nkubectl port-forward service/{{app}} 8080:80\n# Terminal 2: call it\ncurl -s localhost:8080/healthz",
+                "options": {
+                  "output": "Forwarding from 127.0.0.1:8080 -> 8080\n{\"status\":\"ok\",\"version\":\"1.4.2\"}"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 9. Ship a new version, and roll back\n\nChange the image tag, watch the rolling update, and see how to undo it in one command."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl set image deployment/{{app}} {{app}}={{image}}-next\nkubectl rollout status deployment/{{app}}\n# Every version you have shipped\nkubectl rollout history deployment/{{app}}\n# Undo the last one\nkubectl rollout undo deployment/{{app}}",
+                "options": {
+                  "output": "deployment.apps/{{app}} image updated\ndeployment \"{{app}}\" successfully rolled out\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>\ndeployment.apps/{{app}} rolled back"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 10. Clean up\n\nDelete what you created. Your namespace stays."
+              },
+              {
+                "type": "terminal",
+                "markdown": "kubectl delete -f {{app}}.yaml\nrm {{app}}.yaml",
+                "options": {
+                  "output": "deployment.apps \"{{app}}\" deleted\nservice \"{{app}}\" deleted"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## When something goes wrong\n\n| You see | What it means | Do this |\n| --- | --- | --- |\n| `ImagePullBackOff` | The cluster cannot pull your image | Check the tag exists and the registry allows the cluster's role |\n| `CrashLoopBackOff` | Your app starts, then exits | `kubectl logs deployment/<app> --previous` shows why |\n| `admission webhook ... denied` | A platform policy rejected the manifest | The message names the field; most often missing resource limits |\n| `Forbidden` | You lack permission in this namespace | Ask in **#platform-k8s** with the namespace name |\n\n**Next:** put these commands in your CI pipeline, or request a staging namespace and repeat with a different cluster above."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "developer-apis",
+      "name": "Developer APIs",
+      "icon": "⌘",
+      "accent": "teal",
+      "order": 5,
+      "tagline": "Every API operation, from the published OpenAPI document",
+      "pages": [
+        {
+          "slug": "api-reference",
+          "landing": true,
+          "order": 0,
+          "owner": "Developer experience",
+          "reviewBy": "2027-03-15",
+          "tags": [
+            "api",
+            "reference"
+          ],
+          "content": {
+            "title": "API reference",
+            "summary": "Every operation of the platform API, read from its OpenAPI document as it is right now.",
+            "blocks": [
+              {
+                "type": "apiref",
+                "options": {
+                  "connectionId": "demo-platform"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "slug": "automate-infrastructure-requests-with-the-api",
+          "order": 1,
+          "section": "Primers",
+          "owner": "Developer experience",
+          "reviewBy": "2027-03-01",
+          "tags": [
+            "primer",
+            "api"
+          ],
+          "content": {
+            "title": "Automate infrastructure requests with the API",
+            "summary": "Request a database from a script: see what you can ask for, send the request, follow it to ready, and read the guardrail results. Every step runs live on this page.",
+            "variables": [
+              {
+                "name": "team",
+                "label": "Team",
+                "defaultValue": "payments"
+              },
+              {
+                "name": "resourceName",
+                "label": "Database name",
+                "defaultValue": "orders-db"
+              },
+              {
+                "name": "environment",
+                "label": "Environment",
+                "defaultValue": "dev"
+              },
+              {
+                "name": "requestId",
+                "label": "Request ID",
+                "defaultValue": "REQ-2402"
+              }
+            ],
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "Everything you can do in the console you can do with the Platform API. This primer builds a script that requests a Postgres database, waits until it is ready, and checks which guardrails it passed.\n\n**Each step calls the real API right here.** Press **Send** to run a step and see the response. Values from one step (like the request ID) carry into the next. When it works, **Copy as curl** gives you the same call for your own script."
+              },
+              {
+                "type": "callout",
+                "markdown": "On this page, calls go through the portal with demo credentials. In your own scripts, set `PLATFORM_API` and `PLATFORM_TOKEN` as in step 1.",
+                "options": {
+                  "tone": "info"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 1. Get a token\n\nIn the platform console, open **Settings → API tokens**, choose **New token**, give it the `requests:write` scope, and copy it. Then set two variables in your terminal:"
+              },
+              {
+                "type": "terminal",
+                "markdown": "export PLATFORM_API=https://platform.acme.internal/api/v1\nexport PLATFORM_TOKEN=paste-your-token-here\n# Check the token works\ncurl -s -H \"Authorization: Bearer $PLATFORM_TOKEN\" $PLATFORM_API/resource-types | jq length",
+                "options": {
+                  "output": "5"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 2. See what you can request\n\n`GET /resource-types` lists every resource type, the workflow that builds it, and the guardrail suite it must pass. You need the `type` value for step 4."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {}
+              },
+              {
+                "type": "table",
+                "title": "Resource types, live",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/resource-types"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "type",
+                      "label": "Type"
+                    },
+                    {
+                      "field": "description",
+                      "label": "What you get"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Guardrails"
+                    },
+                    {
+                      "field": "typicalMinutes",
+                      "label": "Minutes"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 3. Know the rules before you ask\n\nA database request runs the `provision-database` workflow. These guardrails check it **before** anything is created. A `block` guardrail stops the request; a `warn` guardrail lets it through with a note."
+              },
+              {
+                "type": "table",
+                "title": "Guardrails on provision-database",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows/provision-database/guardrails"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "guardrail",
+                      "label": "Guardrail"
+                    },
+                    {
+                      "field": "suite",
+                      "label": "Suite"
+                    },
+                    {
+                      "field": "enforcement",
+                      "label": "If it fails"
+                    },
+                    {
+                      "field": "stage",
+                      "label": "Runs"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 4. Send the request\n\n`POST /requests` with the resource type and your inputs. The response has the request ID; this page saves it as **Request ID** for the next steps."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "POST",
+                  "path": "/requests",
+                  "body": "{\n  \"type\": \"postgres-database\",\n  \"name\": \"{{resourceName}}\",\n  \"team\": \"{{team}}\",\n  \"environment\": \"{{environment}}\"\n}"
+                },
+                "options": {
+                  "capture": {
+                    "requestId": "id"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 5. Follow it to ready\n\n`GET /requests/{id}` returns the status and every step so far. Press **Send** every few seconds: a database request goes from `evaluating` to `provisioning` to `succeeded` in about 30 seconds here, and a few minutes for real. In a script, poll every 10 seconds until the status is `succeeded`, `failed` or `blocked`."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "options": {}
+              },
+              {
+                "type": "timeline",
+                "title": "Request {{requestId}}, live",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/{{requestId}}"
+                },
+                "transform": "steps",
+                "options": {
+                  "bind": {
+                    "date": "at",
+                    "title": "step",
+                    "detail": "detail",
+                    "kind": "status"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 6. Read the guardrail results\n\n`GET /evaluations` shows how the resource did against its suite, guardrail by guardrail. Warnings pass today but are worth fixing before the rule tightens."
+              },
+              {
+                "type": "apicall",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations",
+                  "params": {
+                    "resourceId": "{{resourceName}}",
+                    "suite": "data-protection"
+                  }
+                },
+                "options": {}
+              },
+              {
+                "type": "status",
+                "title": "How {{resourceName}} did",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/evaluations",
+                  "params": {
+                    "resourceId": "{{resourceName}}",
+                    "suite": "data-protection"
+                  }
+                },
+                "transform": "results",
+                "options": {
+                  "bind": {
+                    "name": "guardrail",
+                    "status": "status",
+                    "detail": "message"
+                  }
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 7. Handle failures in your script\n\nWhen a request fails, the response has an `error.code`. Match on the code, not the message. These are every code and what to do:"
+              },
+              {
+                "type": "table",
+                "title": "Error codes",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/requests/errors"
+                },
+                "options": {
+                  "columns": [
+                    {
+                      "field": "code",
+                      "label": "Code"
+                    },
+                    {
+                      "field": "meaning",
+                      "label": "What it means"
+                    },
+                    {
+                      "field": "fix",
+                      "label": "What to do"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "## 8. Put it together\n\nThe whole flow as one script you can drop into CI. It sends the request, waits, and fails the build if the request did not succeed."
+              },
+              {
+                "type": "terminal",
+                "markdown": "# Send the request and keep its ID\nREQ=$(curl -s -X POST \"$PLATFORM_API/requests\" -H \"Authorization: Bearer $PLATFORM_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"type\":\"postgres-database\",\"name\":\"{{resourceName}}\",\"team\":\"{{team}}\",\"environment\":\"{{environment}}\"}' | jq -r .id)\necho \"Sent $REQ\"\n# Wait until it finishes\nwhile STATUS=$(curl -s \"$PLATFORM_API/requests/$REQ\" -H \"Authorization: Bearer $PLATFORM_TOKEN\" | jq -r .status); [ \"$STATUS\" = evaluating ] || [ \"$STATUS\" = provisioning ]; do sleep 10; done\n# Fail the build unless it succeeded\n[ \"$STATUS\" = succeeded ] || { echo \"Request $REQ ended as $STATUS\"; exit 1; }",
+                "options": {
+                  "output": "Sent REQ-3100\n(about 30 seconds later, no output: it succeeded)"
+                }
+              },
+              {
+                "type": "prose",
+                "markdown": "**Next:** add `GET /evaluations` after the loop to fail on new warnings, or read **Troubleshoot a failed request** under Infrastructure requests for what each status means."
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Developer experience"
+    },
+    {
+      "slug": "roadmap",
+      "name": "Roadmap and changelog",
+      "icon": "🧭",
+      "accent": "gray",
+      "order": 6,
+      "tagline": "What shipped and what is next",
+      "pages": [
+        {
+          "slug": "roadmap",
+          "landing": true,
+          "order": 0,
+          "owner": "Platform product",
+          "reviewBy": "2027-01-10",
+          "content": {
+            "title": "Platform roadmap and changelog",
+            "summary": "What shipped and what is next, from the release plan.",
+            "blocks": [
+              {
+                "type": "timeline",
+                "title": "Releases",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/releases"
+                },
+                "options": {
+                  "bind": {
+                    "date": "date",
+                    "title": "title",
+                    "detail": "version",
+                    "kind": "kind"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "kind": "product",
+      "owner": "Platform product"
+    },
+    {
+      "slug": "identity-and-access",
+      "name": "Identity and access",
+      "tagline": "Sign-in, service accounts and permissions",
+      "icon": "🔑",
+      "accent": "violet",
+      "order": 7,
+      "kind": "product",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "Identity team",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Identity and access",
+            "summary": "How apps sign people in, get service accounts, and ask for permissions.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We run sign-in for every internal app, issue service accounts, and review permission requests.\n\n## Ask us for\n\n- A service account for a new workflow\n- Access to a production resource\n- Help when sign-in fails\n\n## Find us\n\nPost in **#identity-help**. On-call answers within an hour during working hours."
+              },
+              {
+                "type": "callout",
+                "markdown": "Service accounts expire after 90 days. You get a reminder two weeks before.",
+                "options": {
+                  "tone": "info"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "owner": "Identity team"
+    },
+    {
+      "slug": "data-platform",
+      "name": "Data platform",
+      "tagline": "Databases, caches and streams",
+      "icon": "🗄️",
+      "accent": "teal",
+      "order": 8,
+      "kind": "product",
+      "pages": [
+        {
+          "slug": "overview",
+          "landing": true,
+          "order": 0,
+          "owner": "Data platform team",
+          "reviewBy": "2027-03-01",
+          "content": {
+            "title": "Data platform",
+            "summary": "The databases, caches and streams we run, and the workflows that create them.",
+            "blocks": [
+              {
+                "type": "prose",
+                "markdown": "We own the database, cache and topic workflows. Everything below is live from the workflow registry."
+              },
+              {
+                "type": "table",
+                "title": "Our workflows",
+                "query": {
+                  "connectionId": "demo-platform",
+                  "method": "GET",
+                  "path": "/workflows"
+                },
+                "transform": "$[owner in ['platform-data','platform-streaming']]",
+                "options": {
+                  "columns": [
+                    {
+                      "field": "name",
+                      "label": "Workflow"
+                    },
+                    {
+                      "field": "version",
+                      "label": "Version"
+                    },
+                    {
+                      "field": "status",
+                      "label": "Status"
+                    },
+                    {
+                      "field": "consumers",
+                      "label": "Teams using it"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "owner": "Data platform team"
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Guardrail",
+      "aliases": [
+        "guardrails"
+      ],
+      "meaning": "A rule every resource request is checked against before anything is created. A request that breaks one is stopped, with a message that says what to change.",
+      "link": "/s/guardrails/overview"
+    },
+    {
+      "term": "Suite",
+      "aliases": [
+        "suites",
+        "guardrail suite"
+      ],
+      "meaning": "A named set of guardrails that is applied together, such as Baseline or PCI.",
+      "link": "/s/guardrails/build-suites"
+    },
+    {
+      "term": "OPA",
+      "aliases": [
+        "Open Policy Agent"
+      ],
+      "meaning": "Open Policy Agent, the engine that runs guardrails. It reads policies written in Rego and answers allow or deny."
+    },
+    {
+      "term": "Rego",
+      "aliases": [],
+      "meaning": "The language guardrail policies are written in. OPA runs it.",
+      "link": "/s/guardrails/write-rego-and-build-opa-bundles"
+    },
+    {
+      "term": "Bundle",
+      "aliases": [
+        "bundles",
+        "OPA bundle",
+        "OPA bundles"
+      ],
+      "meaning": "A signed package of Rego policies and their data that OPA loads."
+    },
+    {
+      "term": "Workflow",
+      "aliases": [
+        "workflows"
+      ],
+      "meaning": "The automation that builds a resource once its request has passed the guardrails. A provider team owns each one.",
+      "link": "/s/workflows/overview"
+    },
+    {
+      "term": "Resource type",
+      "aliases": [
+        "resource types"
+      ],
+      "meaning": "A kind of resource you can ask for, such as a Postgres database. One workflow builds each type."
+    },
+    {
+      "term": "Exemption",
+      "aliases": [
+        "exemptions"
+      ],
+      "meaning": "Permission to skip one guardrail for one resource, for a limited time. It expires on its own.",
+      "link": "/s/infrastructure-requests/when-a-guardrail-drops-your-request"
+    },
+    {
+      "term": "Drift",
+      "aliases": [],
+      "meaning": "When a resource no longer matches what was requested, because someone changed it outside the platform.",
+      "link": "/s/infrastructure-requests/fix-drift-and-compliance-findings"
+    },
+    {
+      "term": "Sandbox",
+      "aliases": [
+        "sandboxes"
+      ],
+      "meaning": "A safe copy of the platform where a workflow can be tried without touching a real environment.",
+      "link": "/s/workflows/local-testing-and-sandbox"
+    }
+  ],
+  "paths": [
+    {
+      "title": "New to the platform",
+      "summary": "What to read in your first week, in order. By the end you will have asked for a resource and know what to do when a request is stopped.",
+      "steps": [
+        {
+          "page": "infrastructure-requests/start-here",
+          "note": "What the platform does for you."
+        },
+        {
+          "page": "infrastructure-requests/request-your-first-resource",
+          "note": "Ask for something small in dev."
+        },
+        {
+          "page": "infrastructure-requests/track-your-requests",
+          "note": "Watch your request go through."
+        },
+        {
+          "page": "guardrails/overview",
+          "note": "The rules every request is checked against."
+        },
+        {
+          "page": "infrastructure-requests/when-a-guardrail-drops-your-request",
+          "note": "What to do when a request is stopped."
+        },
+        {
+          "page": "workflows/support-model-and-on-call",
+          "note": "Who to call, and when."
+        }
+      ]
+    },
+    {
+      "title": "Publish your first workflow",
+      "summary": "For provider teams: from an empty registry entry to a workflow other teams can request.",
+      "steps": [
+        {
+          "page": "workflows/overview",
+          "note": "What a workflow is and who owns it."
+        },
+        {
+          "page": "workflows/your-first-workflow",
+          "note": "Build one end to end."
+        },
+        {
+          "page": "workflows/local-testing-and-sandbox",
+          "note": "Try it before anyone depends on it."
+        },
+        {
+          "page": "workflows/attach-guardrails-to-your-workflow",
+          "note": "Choose the checks requests must pass."
+        },
+        {
+          "page": "workflows/versioning-and-deprecation",
+          "note": "Change it later without breaking consumers."
+        }
+      ]
+    }
+  ]
+}
