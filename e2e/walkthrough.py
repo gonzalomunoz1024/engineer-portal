@@ -19,11 +19,31 @@ def img(name, width=1500):
     im.save(buf, 'JPEG', quality=80, optimize=True)
     return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode(), im.width, im.height
 
+PRINT = len(sys.argv) > 3 and sys.argv[3] == 'print'   # a version to turn into a PDF: long captures are cut into page-sized pieces
+
+def slices(name, alt, caption):
+    im = Image.open(f'{src}/{name}.jpg').convert('RGB')
+    im = im.resize((1500, round(im.height * 1500 / im.width)), Image.LANCZOS) if im.width > 1500 else im
+    step, parts, y = 1750, [], 0
+    while y < im.height:
+        piece = im.crop((0, y, im.width, min(y + step, im.height)))
+        if piece.height < 60 and parts:
+            break
+        buf = io.BytesIO(); piece.save(buf, 'JPEG', quality=80, optimize=True)
+        parts.append((base64.b64encode(buf.getvalue()).decode(), piece.width, piece.height)); y += step
+    out = []
+    for i, (data, w, h) in enumerate(parts):
+        cap = f'<figcaption>{caption}</figcaption>' if i == 0 else f'<figcaption>Continued, part {i + 1} of {len(parts)}.</figcaption>'
+        out.append(f'<figure class="shot piece">{cap}<img src="data:image/jpeg;base64,{data}" width="{w}" height="{h}" alt="{html.escape(alt)}{"" if i == 0 else ", continued"}"></figure>')
+    return ''.join(out)
+
 def shot(name, alt, caption, tall=False, phone=False):
+    if PRINT and tall:
+        return slices(name, alt, caption)
     data, w, h = img(name, 520 if phone else 1500)
     cls = 'shot' + (' tall' if tall else '') + (' phone' if phone else '')
     hint = '<span class="hint">Scroll inside the frame to see the whole page</span>' if tall else ''
-    inner = f'<img src="{data}" width="{w}" height="{h}" alt="{html.escape(alt)}" loading="lazy">'
+    inner = f'<img src="{data}" width="{w}" height="{h}" alt="{html.escape(alt)}" >'
     if tall:
         inner = f'<div class="scroller" tabindex="0" role="group" aria-label="{html.escape(alt)}">{inner}</div>'
     return f'<figure class="{cls}">{inner}<figcaption>{caption}{hint}</figcaption></figure>'
@@ -162,7 +182,7 @@ S.append(section('questions', 'Your feedback', 'Questions for you',
 rows = ''.join(f'<tr><td>{"<span class=ok>Pass</span>" if r["ok"] else "<span class=bad>Fail</span>"}</td><td>{html.escape(r["name"])}{"<br><small>" + html.escape(r.get("why", "")) + "</small>" if not r["ok"] else ""}</td></tr>' for r in results)
 S.append(section('checks', 'Evidence', f'What was checked: {passed} of {len(results)} passed',
  'An automated script opens the site in a real browser and tries each of these. The pictures on this page are the ones it took while doing so.',
- f'<details><summary>Show all {len(results)} checks</summary><div class="table"><table><thead><tr><th>Result</th><th>What was checked</th></tr></thead><tbody>{rows}</tbody></table></div></details>'
+ f'<details{" open" if PRINT else ""}><summary>Show all {len(results)} checks</summary><div class="table"><table><thead><tr><th>Result</th><th>What was checked</th></tr></thead><tbody>{rows}</tbody></table></div></details>'
  + '<p class="small">Not covered by this run: the earlier page builder\'s own test suite, the backend\'s unit tests, the inside of the Provider discovery frame for accessibility rules, and a manual screen reader pass.</p>'))
 
 NAV = [('summary', 'Summary'), ('feedback', 'The feedback'), ('shell', 'Shell'), ('home', 'Home'), ('tutorial', 'Tutorial'), ('api', 'API docs'), ('discovery', 'Provider discovery'), ('needs', 'What we need'), ('questions', 'Questions'), ('checks', 'Checks')]
@@ -219,7 +239,7 @@ details summary{{cursor:pointer;font-weight:700;color:var(--red-dark);padding:8p
 .small{{font-size:14px;color:var(--muted)}}
 :focus-visible{{outline:3px solid #1b4fd6;outline-offset:2px}}
 footer{{background:var(--wash);border-top:1px solid var(--line);padding:24px;text-align:center;font-size:14px;color:var(--muted)}}
-@media print{{nav.toc{{position:static}}figure.tall .scroller{{max-height:none}}}}
+@media print{{nav.toc{{display:none}}figure,.card,.note,tr{{break-inside:avoid}}h2,h3{{break-after:avoid}}section{{padding-top:28px}}figure.piece img{{max-height:8.6in;width:auto;max-width:100%;margin:0 auto}}figure.piece figcaption{{margin:0 0 8px}}header.top,.ok,.draft,.later,.note,thead th,.card{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
 </style></head><body>
 <header class="top"><div><p class="k">LightSpeed documentation · Walkthrough for review</p>
 <h1>The LightSpeed documentation site, end to end</h1>
