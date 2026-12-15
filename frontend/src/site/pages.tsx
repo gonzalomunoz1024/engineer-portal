@@ -14,6 +14,7 @@ import { Faq } from './pages/Faq'
 import { ApiOverview } from './pages/ApiOverview'
 import { ApiAuthentication } from './pages/ApiAuthentication'
 import { ApiReference } from './pages/ApiReference'
+import { BuilderPage } from './BuilderPage'
 
 /**
  * Every page of the site, in reading order. The navigation, the breadcrumbs, Previous and Next,
@@ -70,6 +71,22 @@ export const SECTIONS: SiteSection[] = [
     ],
   },
 ]
+
+SECTIONS.push({
+  id: 'providers',
+  label: 'Provider discovery',
+  icon: 'blocks',
+  pages: [
+    {
+      path: '/provider-discovery',
+      title: 'Provider discovery',
+      nav: 'Provider discovery',
+      // made in the page builder (product "lightspeed", page "provider-discovery"), not in this repository's code
+      element: <BuilderPage space="lightspeed" page="provider-discovery" title="Provider discovery" lead="Find the nouns and actions in your API, so they can become LightSpeed resource types and workflows." />,
+      keywords: 'openapi spec nouns verbs actions onboard provider contribute resource types personas',
+    },
+  ],
+})
 
 export const PAGES: SitePage[] = SECTIONS.flatMap((s) => s.pages)
 export const TUTORIAL_STEPS: SitePage[] = PAGES.filter((p) => p.step)

@@ -217,3 +217,8 @@
   .ls-pager .is-next { grid-column: 1; }
   .ls-trail small { display: none; }
 }
+
+/* --- pages made in the page builder, shown inside the site --- */
+html.ls-brand { --color-neutral: #d71e28; --color-neutral-bg: #fdf1f1; --color-surface: #ffffff; --color-surface-secondary: #f6f4f2; --color-text-primary: #1c1b1a; --color-text-secondary: #55504d; --color-text-tertiary: #55504d; --color-border: #8b8581; --color-border-light: #dcd8d5; --color-healthy: #136b3a; --color-healthy-bg: #edf7f0; --color-critical: #a8161e; --color-critical-bg: #fdf1f1; --color-warning: #8a4b00; --color-warning-bg: #fff6e0; --font-sans: 'Wells Fargo Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.ls-builder { margin-top: 8px; }
+.ls-builder-note { margin-top: 32px !important; padding-top: 16px; border-top: 1px solid var(--ls-line); font-size: 14px; color: var(--ls-muted); }

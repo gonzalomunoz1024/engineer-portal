@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Provider discovery</title>
+<meta name="description" content="Find the nouns and actions in your API, so they can become LightSpeed resource types and workflows.">
+<meta name="keywords" content="provider, discovery, openapi, nouns, verbs">
+<style>
+  .choices{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:8px 0 20px}
+  .choices .card{display:flex;flex-direction:column;gap:10px}
+  .choices h2{margin:0;font-size:19px}
+  .steps{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 22px}
+  .steps li{margin:0;padding:6px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:var(--text-2)}
+  .steps li[aria-current]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .steps li.done{border-color:var(--ok);color:var(--text)}
+  label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--text-2)}
+  label input,label select,label textarea{font-weight:400;color:var(--text)}
+  textarea{width:100%;min-height:120px;font:13px/1.5 var(--mono)}
+  .fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin:0 0 14px}
+  .noun{margin:0 0 18px}
+  .noun-head{display:flex;justify-content:flex-end;margin:-34px 0 4px}
+  .noun summary{cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:2px 0}
+  .noun summary::before{content:'▸';color:var(--text-2)}
+  .noun[open] summary::before{content:'▾'}
+  .noun summary::-webkit-details-marker{display:none}
+  .noun-name{font-size:19px;font-weight:600}
+  .noun[open] summary{margin-bottom:14px;margin-right:140px}
+  .noun h3{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2)}
+  .noun table input,.noun table select{width:100%;min-width:110px}
+  .scroll{overflow-x:auto}
+  td.route{font:13px/1.7 var(--mono);overflow-wrap:anywhere;min-width:220px}
+  .noun select{min-width:150px}
+  .file pre{max-height:380px}
+  .method{display:inline-block;min-width:56px;text-align:center;padding:1px 8px;border-radius:6px;font:700 12px var(--mono);color:#fff;background:#55504d;margin-right:8px}
+  .method.GET{background:#1d4f91}.method.POST{background:#136b3a}.method.PATCH,.method.PUT{background:#8a4b00}.method.DELETE{background:#a8161e}
+  button.quiet{border-color:transparent;color:var(--accent);padding:5px 8px}
+  button.remove{border-color:transparent;color:var(--bad);padding:5px 8px}
+  .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:22px 0 0;padding-top:18px;border-top:1px solid var(--line-light)}
+  .file{margin:0 0 18px}
+  .file-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px}
+  .file-head strong{font:600 14px var(--mono)}
+  :focus-visible{outline:3px solid #1b4fd6;outline-offset:2px}
+  [hidden]{display:none!important}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body data-no-terms>
+
+<ol class="steps" aria-label="Progress">
+  <li id="s1">1. Start</li>
+  <li id="s2">2. Review nouns and actions</li>
+  <li id="s3">3. Hand over</li>
+</ol>
+<p id="status" class="sr" role="status" aria-live="polite"></p>
+
+<!-- 1. start -->
+<section id="start" aria-labelledby="start-title">
+  <h2 id="start-title" class="sr">Start</h2>
+  <p>
+    LightSpeed describes every provider the same way: <strong>nouns</strong> (the things you manage, such as a
+    database or a container image) and <strong>actions</strong> (what can be done to them, such as create, read or
+    restart). This page finds yours. Nothing you enter leaves your browser.
+  </p>
+  <div class="choices">
+    <div class="card">
+      <h2>I have an OpenAPI document</h2>
+      <p class="muted">Give us the JSON file and we will read the nouns and actions out of it. You check the result before anything is used.</p>
+      <label>OpenAPI file (JSON)
+        <input type="file" id="file" accept=".json,application/json">
+      </label>
+      <details>
+        <summary>Or paste the JSON</summary>
+        <label style="margin-top:8px">OpenAPI JSON
+          <textarea id="paste" spellcheck="false" placeholder='{ "openapi": "3.0.3", "paths": { ... } }'></textarea>
+        </label>
+        <p style="margin:8px 0 0"><button id="use-paste" class="primary">Read this document</button></p>
+      </details>
+      <p class="small">No file to hand? <button id="sample" class="quiet">Try it with a sample API</button></p>
+    </div>
+    <div class="card">
+      <h2>I don't have one</h2>
+      <p class="muted">Describe your nouns and actions yourself. It takes a few minutes, and you end up with the same result.</p>
+      <p><button id="manual" class="primary">Describe them myself</button></p>
+    </div>
+  </div>
+  <div id="start-error" class="callout bad" role="alert" hidden></div>
+</section>
+
+<!-- 2. review -->
+<section id="review" aria-labelledby="review-title" hidden>
+  <h2 id="review-title" tabindex="-1">Review your nouns and actions</h2>
+  <p id="review-lead" class="muted"></p>
+  <div class="fields card" style="margin-bottom:18px">
+    <label>Provider name <input id="p-name" placeholder="image-service"></label>
+    <label>Owning team <input id="p-owner" placeholder="team-platform"></label>
+    <label>Service (groups your nouns) <input id="p-service" placeholder="artifactory"></label>
+  </div>
+  <div id="nouns"></div>
+  <p><button id="add-noun">+ Add a noun</button></p>
+  <div id="unplaced" class="card" hidden>
+    <h2 style="margin-top:0;font-size:19px">Operations we could not place</h2>
+    <p class="muted">These did not look like an action on a noun. Add them by hand above if they matter.</p>
+    <div class="scroll"><table><thead><tr><th>Operation</th><th>Summary</th></tr></thead><tbody id="unplaced-rows"></tbody></table></div>
+  </div>
+  <div id="review-error" class="callout bad" role="alert" hidden></div>
+  <div class="bar">
+    <button id="back-start">Start over</button>
+    <span class="row"><span id="count" class="muted"></span><button id="to-result" class="primary">Continue</button></span>
+  </div>
+</section>
+
+<!-- 3. result -->
+<section id="result" aria-labelledby="result-title" hidden>
+  <h2 id="result-title" tabindex="-1">Hand over</h2>
+  <p id="result-lead"></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Noun</th><th>Action</th><th>For</th><th>Route in LightSpeed</th><th>Your API today</th></tr></thead>
+    <tbody id="summary"></tbody>
+  </table></div>
+  <h2>The files</h2>
+  <p class="muted">One resource type per noun, in the format LightSpeed stores, and one discovery file that lists every action. Each action becomes a workflow.</p>
+  <div id="files"></div>
+  <div class="callout">
+    <strong>What happens next.</strong> Send these files to the LightSpeed team, or create the resource types
+    yourself in LightSpeed Studio and build one workflow per action.
+    <a href="/tutorial/resource-type">The tutorial shows how</a>.
+  </div>
+  <div class="bar">
+    <button id="back-review">Back to review</button>
+    <button id="download-all" class="primary">Download all files</button>
+  </div>
+</section>
+
+<script>
+(function () {
+  'use strict'
+  var PERSONAS = [['developer', 'Developers'], ['ops', 'Operations'], ['platform', 'Platform'], ['dba', 'Database administrators']]
+  var KINDS = [['string', 'Text'], ['number', 'Number'], ['integer', 'Whole number'], ['boolean', 'Yes / No'], ['array', 'List'], ['object', 'Object']]
+  var STANDARD = ['create', 'read', 'list', 'update', 'delete']
+  var state = { source: 'manual', provider: { name: '', owner: '', service: '' }, nouns: [], unplaced: [] }
+  var $ = function (id) { return document.getElementById(id) }
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
+  var slug = function (s) { return String(s || '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') }
+  var camel = function (s) { return slug(s).replace(/-(.)/g, function (_, c) { return c.toUpperCase() }) }
+  function singular(w) {
+    if (/ies$/.test(w)) return w.replace(/ies$/, 'y')
+    if (/(ss|us|is)$/.test(w)) return w
+    if (/(x|ch|sh|ss|z)es$/.test(w)) return w.replace(/es$/, '')
+    return w.replace(/s$/, '')
+  }
+  function plural(w) {
+    if (/[^aeiou]y$/.test(w)) return w.replace(/y$/, 'ies')
+    if (/(s|x|ch|sh|z)$/.test(w)) return w + 'es'
+    return w + 's'
+  }
+
+  // ---- reading an OpenAPI document --------------------------------------------------------------
+  function discover(spec) {
+    if (!spec || typeof spec !== 'object' || !spec.paths || typeof spec.paths !== 'object') throw new Error('This is JSON, but not an OpenAPI document: it has no "paths".')
+    var METHODS = ['get', 'post', 'put', 'patch', 'delete']
+    var deref = function (s, depth) {
+      depth = depth || 0
+      if (!s || depth > 8) return s || {}
+      if (s.$ref) { var node = spec; s.$ref.replace(/^#\//, '').split('/').forEach(function (k) { node = node ? node[k.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined }); return deref(node, depth + 1) }
+      if (s.allOf) { var out = { type: 'object', properties: {}, required: [] }; s.allOf.forEach(function (p) { p = deref(p, depth + 1); Object.assign(out.properties, p.properties || {}); out.required = out.required.concat(p.required || []) }); return out }
+      return s
+    }
+    var bodySchema = function (op) {
+      var c = op.requestBody && deref(op.requestBody).content
+      if (c) { var k = c['application/json'] ? 'application/json' : Object.keys(c)[0]; return deref(c[k] && c[k].schema) }
+      var p = (op.parameters || []).map(function (x) { return deref(x) }).filter(function (x) { return x.in === 'body' })[0]
+      return p ? deref(p.schema) : null
+    }
+    var okSchema = function (op) {
+      var rs = op.responses || {}, code = Object.keys(rs).filter(function (c) { return /^2/.test(c) }).sort()[0]
+      if (!code) return null
+      var r = deref(rs[code]), c = r.content
+      var s = c ? (c['application/json'] || c[Object.keys(c)[0]] || {}).schema : r.schema
+      s = deref(s)
+      if (s && s.type === 'array') s = deref(s.items)
+      return s && s.properties ? s : null
+    }
+    var parse = function (path) {
+      var segs = path.split('/').filter(Boolean), colon = null
+      var last = segs[segs.length - 1] || '', m = last.match(/^(.*[^:]):([A-Za-z][\w-]*)$/)
+      if (m) { segs[segs.length - 1] = m[1]; colon = m[2] }
+      var prefix = []
+      while (segs.length > 1 && /^(api|rest|v\d+(\.\d+)*)$/i.test(segs[0])) prefix.push(segs.shift())
+      return { prefix: prefix, colon: colon, segs: segs.map(function (s) { var p = s.match(/^\{(.+)\}$/); return p ? { param: p[1] } : { name: s } }) }
+    }
+    // a segment is a collection when something has an id under it, or it can be listed
+    var collections = {}
+    Object.keys(spec.paths).forEach(function (path) {
+      var p = parse(path)
+      p.segs.forEach(function (s, i) { if (s.name && p.segs[i + 1] && p.segs[i + 1].param) collections[s.name] = true })
+      var end = p.segs[p.segs.length - 1]
+      if (end && end.name && !p.colon && spec.paths[path].get && p.segs.length === 1) collections[end.name] = true
+    })
+    var nouns = {}, order = [], unplaced = [], services = {}
+    var nounFor = function (seg, idParam) {
+      var key = slug(singular(seg))
+      if (!nouns[key]) { nouns[key] = { noun: key, plural: slug(seg), idParameter: '', description: '', attributes: [], actions: [] }; order.push(key) }
+      if (idParam && !nouns[key].idParameter) nouns[key].idParameter = idParam
+      return nouns[key]
+    }
+    Object.keys(spec.paths).forEach(function (path) {
+      var item = spec.paths[path], p = parse(path), segs = p.segs.filter(function (s) { return s.name !== 'actions' })
+      METHODS.forEach(function (method) {
+        var op = item[method]
+        if (!op) return
+        var M = method.toUpperCase(), n = segs.length, end = segs[n - 1], prev = segs[n - 2], verb = null, noun = null
+        var both = item.put && item.patch
+        if (!end) { unplaced.push({ method: M, path: path, summary: op.summary || '' }); return }
+        if (p.colon) {
+          // /images:build and /vms/{id}:restart
+          var base = end.param ? prev : end
+          if (base && base.name) { noun = nounFor(base.name, end.param); verb = p.colon }
+        } else if (end.param && prev && prev.name) {
+          noun = nounFor(prev.name, end.param)
+          verb = M === 'GET' ? 'read' : M === 'DELETE' ? 'delete' : M === 'PATCH' ? 'update' : M === 'PUT' ? (both ? 'replace' : 'update') : null
+        } else if (end.name && prev && prev.param && segs[n - 3] && segs[n - 3].name && !collections[end.name]) {
+          // /vms/{id}/restart: something done to one vm
+          noun = nounFor(segs[n - 3].name, prev.param)
+          verb = M === 'GET' ? 'get-' + slug(end.name) : slug(end.name)
+        } else if (end.name && prev && prev.name && collections[prev.name] && !collections[end.name] && (M === 'POST' || M === 'GET')) {
+          // /images/build: something done without picking one image
+          noun = nounFor(prev.name); verb = (M === 'GET' ? 'get-' : '') + slug(end.name)
+        } else if (end.name) {
+          noun = nounFor(end.name)
+          verb = M === 'GET' ? 'list' : M === 'POST' ? 'create' : M === 'DELETE' ? 'delete' : 'update'
+        }
+        if (!noun || !verb) { unplaced.push({ method: M, path: path, summary: op.summary || '' }); return }
+        if (segs[0] && segs[0].name && segs.length > 2 && slug(singular(segs[0].name)) !== noun.noun && !collections[segs[0].name]) services[segs[0].name] = (services[segs[0].name] || 0) + 1
+        verb = slug(verb)
+        while (noun.actions.some(function (a) { return a.verb === verb })) verb += '-2'
+        var body = bodySchema(op) || {}
+        var inputs = Object.keys(body.properties || {}).concat((op.parameters || []).map(function (x) { return deref(x) }).filter(function (x) { return x.in === 'query' }).map(function (x) { return x.name }))
+        noun.actions.push({ verb: verb, persona: 'developer', include: true, method: M, path: path, summary: op.summary || op.description || '', operationId: op.operationId || '', inputs: inputs })
+        if (!noun.description && /^(read|list)$/.test(verb) && op.tags && op.tags[0]) {
+          var tag = (spec.tags || []).filter(function (t) { return t.name === op.tags[0] })[0]
+          if (tag && tag.description) noun.description = tag.description
+        }
+        // what one of these looks like: a read tells us best, then a create, then a list
+        var shape = /^(read|create|list)$/.test(verb) ? okSchema(op) : null
+        if (shape && (verb === 'read' || !noun.attributes.length)) {
+          noun.attributes = Object.keys(shape.properties).map(function (name) {
+            var s = deref(shape.properties[name]), t = Array.isArray(s.type) ? s.type[0] : s.type
+            return { name: name, type: KINDS.some(function (k) { return k[0] === t }) ? t : (s.properties ? 'object' : 'string'), required: (shape.required || []).indexOf(name) >= 0 }
+          })
+        }
+      })
+    })
+    // a path that can only be read, with no id and nothing known about its shape (/health), is not a thing people manage
+    order = order.filter(function (k) {
+      var x = nouns[k], lone = x.actions.length === 1 && x.actions[0].verb === 'list' && !x.idParameter && !x.attributes.length
+      if (lone) unplaced.push({ method: x.actions[0].method, path: x.actions[0].path, summary: x.actions[0].summary })
+      return !lone
+    })
+    var title = (spec.info && spec.info.title) || ''
+    var service = Object.keys(services).sort(function (a, b) { return services[b] - services[a] })[0]
+    return {
+      source: 'openapi',
+      provider: { name: slug(title.replace(/\bapi\b/i, '')) || 'my-provider', owner: '', service: slug(service || title.replace(/\bapi\b/i, '')) },
+      nouns: order.map(function (k) { return nouns[k] }).filter(function (x) { return x.actions.length }),
+      unplaced: unplaced,
+    }
+  }
+
+  // ---- the route LightSpeed will generate -------------------------------------------------------
+  function route(noun, action) {
+    var base = '/api/v1/' + (slug(state.provider.service) || '{service}') + '/' + (noun.plural || '{plural}')
+    var one = base + '/{' + (noun.idParameter || 'id') + '}'
+    switch (action.verb) {
+      case 'create': return ['POST', base]
+      case 'list': return ['GET', base]
+      case 'read': return ['GET', one]
+      case 'update': return ['PATCH', one]
+      case 'delete': return ['DELETE', one]
+      default: return ['POST', (action.onOne === false ? base : one) + '/actions/' + (action.verb || '{verb}')]
+    }
+  }
+  function onOne(action) {
+    if (action.onOne !== undefined) return action.onOne
+    return action.path ? /\{[^}]+\}[^{]*$/.test(action.path) && !/^create$|^list$/.test(action.verb) : true
+  }
+
+  // ---- screens ---------------------------------------------------------------------------------
+  function show(stage) {
+    ;['start', 'review', 'result'].forEach(function (id, i) {
+      $(id).hidden = id !== stage
+      var li = $('s' + (i + 1)), at = ['start', 'review', 'result'].indexOf(stage)
+      li.className = i < at ? 'done' : ''
+      if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current')
+    })
+    var h = $(stage + '-title')
+    if (stage !== 'start' && h) h.focus()
+    if (window.scrollTo) window.scrollTo(0, 0)
+  }
+  function say(text) { $('status').textContent = text }
+  function options(list, value) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>' }).join('') }
+
+  function renderReview() {
+    $('p-name').value = state.provider.name
+    $('p-owner').value = state.provider.owner
+    $('p-service').value = state.provider.service
+    $('review-lead').textContent = state.source === 'openapi'
+      ? 'This is what we read from your document. Rename anything that is not what your team calls it, untick what LightSpeed should not offer, and say who each action is for.'
+      : 'Add each thing your service manages as a noun, then the actions people can take on it.'
+    $('nouns').innerHTML = state.nouns.map(function (n, i) {
+      var id = 'n' + i
+      if (n.open === undefined) n.open = state.nouns.length <= 6
+      var offered = n.actions.filter(function (a) { return a.include }).length
+      return '<details class="card noun" data-noun="' + i + '"' + (n.open ? ' open' : '') + '>' +
+        '<summary><span class="noun-name">' + (esc(n.noun) || 'New noun') + '</span> <span class="small">' + offered + (offered === 1 ? ' action' : ' actions') + '</span></summary>' +
+        '<div class="noun-head"><span></span><button class="remove" data-act="remove-noun">Remove noun</button></div>' +
+        '<div class="fields">' +
+        '<label>Noun (singular) <input data-f="noun" value="' + esc(n.noun) + '" placeholder="container-image"></label>' +
+        '<label>Plural <input data-f="plural" value="' + esc(n.plural) + '" placeholder="container-images"></label>' +
+        '<label>ID parameter <input data-f="idParameter" value="' + esc(n.idParameter) + '" placeholder="imageId"></label>' +
+        '<label style="grid-column:1/-1">Description <input data-f="description" value="' + esc(n.description) + '" placeholder="One sentence: what is it?"></label>' +
+        '</div>' +
+        '<h3 id="' + id + '-act">Actions</h3>' +
+        '<div class="scroll"><table aria-labelledby="' + id + '-act"><thead><tr><th>Offer</th><th>Action (verb)</th><th>Who is it for</th><th>' + (state.source === 'openapi' ? 'Found in your API' : 'Route in LightSpeed') + '</th><th><span class="sr">Remove</span></th></tr></thead><tbody>' +
+        n.actions.map(function (a, j) {
+          return '<tr data-action="' + j + '">' +
+            '<td><input type="checkbox" data-f="include" aria-label="Offer ' + esc(a.verb) + ' ' + esc(n.noun) + '"' + (a.include ? ' checked' : '') + '></td>' +
+            '<td><input data-f="verb" list="verbs" value="' + esc(a.verb) + '" aria-label="Action name" placeholder="create"></td>' +
+            '<td><select data-f="persona" aria-label="Who ' + esc(a.verb) + ' is for">' + options(PERSONAS, a.persona) + '</select></td>' +
+            '<td class="route">' + routeCell(n, a) + '</td>' +
+            '<td><button class="remove" data-act="remove-action" aria-label="Remove ' + esc(a.verb) + '">Remove</button></td></tr>'
+        }).join('') +
+        '</tbody></table></div><p><button class="quiet" data-act="add-action">+ Add an action</button></p>' +
+        '<h3 id="' + id + '-att">Attributes</h3>' +
+        (n.attributes.length ? '<div class="scroll"><table aria-labelledby="' + id + '-att"><thead><tr><th>Name</th><th>Kind</th><th>Required</th><th><span class="sr">Remove</span></th></tr></thead><tbody>' +
+        n.attributes.map(function (a, j) {
+          return '<tr data-attr="' + j + '"><td><input data-f="name" value="' + esc(a.name) + '" aria-label="Attribute name" placeholder="tag"></td>' +
+            '<td><select data-f="type" aria-label="Kind of ' + esc(a.name) + '">' + options(KINDS, a.type) + '</select></td>' +
+            '<td><input type="checkbox" data-f="required" aria-label="' + esc(a.name) + ' is required"' + (a.required ? ' checked' : '') + '></td>' +
+            '<td><button class="remove" data-act="remove-attr" aria-label="Remove ' + esc(a.name) + '">Remove</button></td></tr>'
+        }).join('') + '</tbody></table></div>' : '<p class="small">What does one of these have? For example a name, a size, a status.</p>') +
+        '<p><button class="quiet" data-act="add-attr">+ Add an attribute</button></p></details>'
+    }).join('') + '<datalist id="verbs">' + STANDARD.map(function (v) { return '<option value="' + v + '">' }).join('') + '</datalist>'
+    $('unplaced').hidden = !state.unplaced.length
+    $('unplaced-rows').innerHTML = state.unplaced.map(function (u) { return '<tr><td class="route"><span class="method ' + u.method + '">' + u.method + '</span>' + esc(u.path) + '</td><td>' + esc(u.summary) + '</td></tr>' }).join('')
+    count()
+  }
+  function routeCell(n, a) {
+    var r = a.path ? [a.method, a.path] : route(n, a)
+    return '<span class="method ' + r[0] + '">' + r[0] + '</span>' + esc(r[1]) + (a.summary ? '<div class="small" style="font-family:var(--font)">' + esc(a.summary) + '</div>' : '')
+  }
+  /** Redraws only the routes. The fields stay where they are, so a click that follows typing is never lost. */
+  function refreshRoutes() {
+    ;[].forEach.call(document.querySelectorAll('[data-noun]'), function (card) {
+      var n = state.nouns[+card.getAttribute('data-noun')]
+      ;[].forEach.call(card.querySelectorAll('[data-action]'), function (row) { row.querySelector('.route').innerHTML = routeCell(n, n.actions[+row.getAttribute('data-action')]) })
+      var offered = n.actions.filter(function (a) { return a.include }).length
+      card.querySelector('summary .small').textContent = offered + (offered === 1 ? ' action' : ' actions')
+    })
+    count()
+  }
+  function included() {
+    return state.nouns.map(function (n) { return Object.assign({}, n, { actions: n.actions.filter(function (a) { return a.include && a.verb }) }) }).filter(function (n) { return n.noun })
+  }
+  function count() {
+    var ns = included(), a = ns.reduce(function (t, n) { return t + n.actions.length }, 0)
+    $('count').textContent = ns.length + (ns.length === 1 ? ' noun, ' : ' nouns, ') + a + (a === 1 ? ' action' : ' actions')
+  }
+
+  $('review').addEventListener('input', function (e) {
+    var t = e.target, f = t.getAttribute('data-f')
+    if (t.id === 'p-name') state.provider.name = t.value
+    if (t.id === 'p-owner') state.provider.owner = t.value
+    if (t.id === 'p-service') state.provider.service = t.value
+    if (t.id === 'p-service') refreshRoutes()
+    var card = t.closest('[data-noun]')
+    if (!card || !f) return
+    var n = state.nouns[+card.getAttribute('data-noun')], row
+    var value = t.type === 'checkbox' ? t.checked : t.value
+    if ((row = t.closest('[data-action]'))) n.actions[+row.getAttribute('data-action')][f] = value
+    else if ((row = t.closest('[data-attr]'))) n.attributes[+row.getAttribute('data-attr')][f] = value
+    else {
+      n[f] = value
+      if (f === 'noun') {
+        card.querySelector('.noun-name').textContent = value || 'New noun'
+        // the plural and the id follow the noun until someone types their own
+        if (!n.pluralTyped) { n.plural = value ? plural(slug(value)) : ''; card.querySelector('[data-f=plural]').value = n.plural }
+        if (!n.idTyped) { n.idParameter = value ? camel(value.split(/[-\s]/).pop()) + 'Id' : ''; card.querySelector('[data-f=idParameter]').value = n.idParameter }
+      }
+      if (f === 'plural') n.pluralTyped = true
+      if (f === 'idParameter') n.idTyped = true
+    }
+    refreshRoutes()
+  })
+  // names are tidied when the field is left, so typing is never fought
+  $('review').addEventListener('change', function (e) {
+    var t = e.target, f = t.getAttribute('data-f'), card = t.closest('[data-noun]'), row
+    if (t.id === 'p-name' || t.id === 'p-owner' || t.id === 'p-service') t.value = state.provider[t.id.slice(2)] = slug(t.value)
+    else if (card && t.type !== 'checkbox' && t.tagName !== 'SELECT') {
+      var n = state.nouns[+card.getAttribute('data-noun')]
+      if ((row = t.closest('[data-action]')) && f === 'verb') t.value = n.actions[+row.getAttribute('data-action')].verb = slug(t.value)
+      else if ((row = t.closest('[data-attr]')) && f === 'name') t.value = n.attributes[+row.getAttribute('data-attr')].name = camel(t.value)
+      else if (f === 'noun' || f === 'plural') { t.value = n[f] = slug(t.value); if (f === 'noun') card.querySelector('.noun-name').textContent = n.noun || 'New noun' }
+      else if (f === 'idParameter') t.value = n[f] = camel(t.value)
+    }
+    refreshRoutes()
+  })
+  $('review').addEventListener('toggle', function (e) { var c = e.target.closest && e.target.closest('[data-noun]'); if (c) state.nouns[+c.getAttribute('data-noun')].open = c.open }, true)
+  $('review').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]')
+    if (!b) return
+    var card = b.closest('[data-noun]'), i = +card.getAttribute('data-noun'), n = state.nouns[i], act = b.getAttribute('data-act'), focus
+    if (act === 'remove-noun') { state.nouns.splice(i, 1); say('Noun removed') }
+    if (act === 'add-action') { n.actions.push({ verb: '', persona: 'developer', include: true }); focus = '[data-noun="' + i + '"] [data-action="' + (n.actions.length - 1) + '"] [data-f=verb]' }
+    if (act === 'remove-action') { n.actions.splice(+b.closest('[data-action]').getAttribute('data-action'), 1); say('Action removed') }
+    if (act === 'add-attr') { n.attributes.push({ name: '', type: 'string', required: false }); focus = '[data-noun="' + i + '"] [data-attr="' + (n.attributes.length - 1) + '"] [data-f=name]' }
+    if (act === 'remove-attr') { n.attributes.splice(+b.closest('[data-attr]').getAttribute('data-attr'), 1); say('Attribute removed') }
+    renderReview()
+    if (focus) document.querySelector(focus).focus()
+  })
+  function addNoun() {
+    state.nouns.push({ noun: '', plural: '', idParameter: '', description: '', attributes: [], actions: [{ verb: 'create', persona: 'developer', include: true }, { verb: 'read', persona: 'developer', include: true }] })
+    renderReview()
+    document.querySelector('[data-noun="' + (state.nouns.length - 1) + '"] [data-f=noun]').focus()
+  }
+  $('add-noun').onclick = addNoun
+
+  // a small provider API to try the page with: the image service the tutorial uses
+  var IMAGE = { type: 'object', required: ['repository', 'name', 'tag'], properties: { id: { type: 'string' }, repository: { type: 'string' }, name: { type: 'string' }, tag: { type: 'string' }, environment: { type: 'string' }, sizeMb: { type: 'integer' }, scanStatus: { type: 'string' } } }
+  var REPO = { type: 'object', required: ['name'], properties: { id: { type: 'string' }, name: { type: 'string' }, team: { type: 'string' }, retentionDays: { type: 'integer' }, immutableTags: { type: 'boolean' } } }
+  var json = function (schema) { return { content: { 'application/json': { schema: schema } } } }
+  var op = function (summary, ok, schema, body) { var o = { summary: summary, responses: {} }; o.responses[ok] = Object.assign({ description: 'OK' }, schema ? json(schema) : {}); if (body) o.requestBody = json(body); return o }
+  var SAMPLE = {
+    openapi: '3.0.3', info: { title: 'Image Service API', version: '1.0' },
+    tags: [{ name: 'images', description: 'A container image stored in the image service.' }, { name: 'repositories', description: 'A place images are stored, owned by one team.' }],
+    paths: {
+      '/api/v1/container-images': { get: Object.assign(op('List container images', '200', { type: 'array', items: IMAGE }), { tags: ['images'] }), post: op('Create a container image', '201', IMAGE, { type: 'object', properties: { repository: {}, name: {}, tag: {}, environment: {} } }) },
+      '/api/v1/container-images/{imageId}': { get: Object.assign(op('Get one container image', '200', IMAGE), { tags: ['images'] }), patch: op('Change a container image', '200', IMAGE, { type: 'object', properties: { tag: {}, environment: {} } }), delete: op('Delete a container image', '204') },
+      '/api/v1/container-images/{imageId}/scan': { post: op('Scan an image for vulnerabilities', '202') },
+      '/api/v1/container-images/{imageId}/promote': { post: op('Promote an image to the next environment', '202', null, { type: 'object', properties: { to: {} } }) },
+      '/api/v1/repositories': { get: Object.assign(op('List repositories', '200', { type: 'array', items: REPO }), { tags: ['repositories'] }), post: op('Create a repository', '201', REPO, { type: 'object', properties: { name: {}, team: {}, retentionDays: {} } }) },
+      '/api/v1/repositories/{repositoryId}': { get: Object.assign(op('Get one repository', '200', REPO), { tags: ['repositories'] }), delete: op('Delete a repository', '204') },
+      '/api/v1/repositories/{repositoryId}/cleanup': { post: op('Remove images older than the retention period', '202') },
+      '/api/v1/health': { get: op('Service health', '200') },
+    },
+  }
+
+  // ---- start ------------------------------------------------------------------------------------
+  function fail(message) { var el = $('start-error'); el.textContent = message; el.hidden = false }
+  function read(text) {
+    $('start-error').hidden = true
+    var spec
+    try { spec = typeof text === 'string' ? JSON.parse(text) : text } catch (err) { fail('We could not read that as JSON. If your document is YAML, convert it to JSON first. (' + err.message + ')'); return }
+    try { state = discover(spec) } catch (err) { fail(err.message); return }
+    if (!state.nouns.length) { fail('We read the document but found no nouns in its paths. You can describe them yourself instead.'); return }
+    renderReview(); show('review')
+    say('Found ' + $('count').textContent)
+  }
+  $('file').onchange = function () {
+    var f = this.files[0]
+    if (!f) return
+    var r = new FileReader()
+    r.onload = function () { read(String(r.result)) }
+    r.onerror = function () { fail('We could not open that file.') }
+    r.readAsText(f)
+  }
+  $('use-paste').onclick = function () { if ($('paste').value.trim()) read($('paste').value); else fail('Paste the OpenAPI JSON first.') }
+  $('sample').onclick = function () {
+    read(SAMPLE)
+  }
+  $('manual').onclick = function () {
+    state = { source: 'manual', provider: { name: '', owner: '', service: '' }, nouns: [], unplaced: [] }
+    show('review'); addNoun()
+  }
+  $('back-start').onclick = function () { $('file').value = ''; show('start') }
+
+  // ---- result -----------------------------------------------------------------------------------
+  var q = function (s) { return /^[A-Za-z0-9_.\/-]+$/.test(s) ? s : JSON.stringify(s) }
+  function resourceTypeYaml(n) {
+    var lines = ['apiVersion: iaf.platform/v1', 'kind: ResourceType', 'metadata:', '  name: ' + q(n.noun), '  plural: ' + q(n.plural)]
+    if (state.provider.owner) lines.push('  owner: ' + q(state.provider.owner))
+    if (n.description) lines.push('  description: ' + JSON.stringify(n.description))
+    var attrs = n.attributes.filter(function (a) { return a.name })
+    lines.push('schema:', '  type: object')
+    var req = attrs.filter(function (a) { return a.required }).map(function (a) { return a.name })
+    if (req.length) lines.push('  required: [' + req.join(', ') + ']')
+    lines.push(attrs.length ? '  properties:' : '  properties: {}')
+    attrs.forEach(function (a) { lines.push('    ' + a.name + ': { type: ' + a.type + ' }') })
+    return lines.join('\n') + '\n'
+  }
+  function files() {
+    var ns = included()
+    var discovery = {
+      kind: 'ProviderDiscovery',
+      provider: state.provider,
+      source: state.source,
+      nouns: ns.map(function (n) {
+        return {
+          noun: n.noun, plural: n.plural, idParameter: n.idParameter, description: n.description,
+          attributes: n.attributes.filter(function (a) { return a.name }),
+          actions: n.actions.map(function (a) {
+            var r = route(n, Object.assign({}, a, { onOne: onOne(a) }))
+            var out = { verb: a.verb, persona: a.persona, route: { method: r[0], path: r[1] } }
+            if (a.path) out.from = { method: a.method, path: a.path, operationId: a.operationId || undefined, inputs: a.inputs }
+            return out
+          }),
+        }
+      }),
+    }
+    return ns.map(function (n) { return { name: 'resource-types/' + n.noun + '.yaml', text: resourceTypeYaml(n) } })
+      .concat([{ name: 'provider-discovery.json', text: JSON.stringify(discovery, null, 2) + '\n' }])
+  }
+  function renderResult() {
+    var ns = included(), persona = {}, a = 0
+    PERSONAS.forEach(function (p) { persona[p[0]] = p[1] })
+    $('summary').innerHTML = ns.map(function (n) {
+      return n.actions.map(function (x, j) {
+        a++
+        var r = route(n, Object.assign({}, x, { onOne: onOne(x) }))
+        return '<tr>' + (j === 0 ? '<th scope="rowgroup" rowspan="' + n.actions.length + '" style="vertical-align:top;color:var(--text);font-size:14px;font-weight:600">' + esc(n.noun) + '</th>' : '') +
+          '<td>' + esc(x.verb) + '</td><td>' + esc(persona[x.persona]) + '</td>' +
+          '<td class="route"><span class="method ' + r[0] + '">' + r[0] + '</span>' + esc(r[1]) + '</td>' +
+          '<td class="route">' + (x.path ? '<span class="method ' + x.method + '">' + x.method + '</span>' + esc(x.path) : '<span class="small">To be built</span>') + '</td></tr>'
+      }).join('')
+    }).join('')
+    $('result-lead').innerHTML = '<strong>' + ns.length + (ns.length === 1 ? ' noun' : ' nouns') + ' and ' + a + (a === 1 ? ' action' : ' actions') + '</strong> for ' + (esc(state.provider.name) || 'your provider') + '. Each noun becomes a resource type in LightSpeed, and each action becomes a workflow on it.'
+    $('files').innerHTML = files().map(function (f, i) {
+      return '<div class="file"><div class="file-head"><strong>' + esc(f.name) + '</strong><button data-copy="' + i + '">Copy</button></div><pre tabindex="0" aria-label="' + esc(f.name) + '"><code class="language-' + (/json$/.test(f.name) ? 'json' : 'yaml') + '">' + esc(f.text) + '</code></pre></div>'
+    }).join('')
+    portal.enhance($('files'))
+  }
+  $('to-result').onclick = function () {
+    var err = $('review-error'), ns = included(), problem = ''
+    if (!ns.length) problem = 'Add at least one noun with a name.'
+    else if (ns.some(function (n) { return !n.actions.length })) problem = 'Every noun needs at least one action. "' + ns.filter(function (n) { return !n.actions.length })[0].noun + '" has none.'
+    else {
+      var seen = {}
+      ns.forEach(function (n) { if (seen[n.noun]) problem = 'Two nouns are named "' + n.noun + '". A noun can only exist once.'; seen[n.noun] = 1; var v = {}; n.actions.forEach(function (x) { if (v[x.verb]) problem = '"' + n.noun + '" has two actions named "' + x.verb + '". Only one workflow can answer a noun and a verb.'; v[x.verb] = 1 }) })
+    }
+    err.hidden = !problem
+    err.textContent = problem
+    if (problem) return
+    renderResult(); show('result')
+  }
+  $('back-review').onclick = function () { show('review') }
+  function copy(text, button) {
+    var done = function () { var was = button.textContent; button.textContent = 'Copied'; say('Copied'); setTimeout(function () { button.textContent = was }, 1600) }
+    var old = function () { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done() } catch (e) { /* the text is on the page to select */ } t.remove() }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old()
+  }
+  $('files').addEventListener('click', function (e) { var b = e.target.closest('[data-copy]'); if (b) copy(files()[+b.getAttribute('data-copy')].text, b) })
+  $('download-all').onclick = function () {
+    // one file that holds them all: a page in the portal cannot write several files at once
+    var all = files(), text = all.map(function (f) { return '# ---- ' + f.name + ' ----\n' + f.text }).join('\n')
+    var a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+    a.download = (slug(state.provider.name) || 'provider') + '-discovery.txt'
+    document.body.appendChild(a); a.click(); a.remove()
+    say('Download started')
+  }
+
+  show('start')
+})()
+</script>
+</body>
+</html>

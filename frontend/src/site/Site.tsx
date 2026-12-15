@@ -16,6 +16,7 @@ const NAV: ShellNavSection[] = SECTIONS.map((s) => ({
 
 /** The LightSpeed documentation site: the shell, with this site's pages inside it. */
 export function Site() {
+  useBrandTokens()
   const search = useSearchIndex()
   useArrival()
   return (
@@ -40,6 +41,22 @@ export function Site() {
       </Routes>
     </SiteShell>
   )
+}
+
+/**
+ * Pages made in the page builder take their colours from the document's tokens. While the site is
+ * showing, those tokens are the brand's, in the light theme, so such a page looks like the site.
+ */
+function useBrandTokens() {
+  // during the first render, before any builder page reads the tokens
+  useState(() => {
+    document.documentElement.classList.add('ls-brand')
+    document.documentElement.classList.remove('dark')
+  })
+  useEffect(() => {
+    document.documentElement.classList.add('ls-brand')
+    return () => document.documentElement.classList.remove('ls-brand')
+  }, [])
 }
 
 /** On every new page: name the tab, go to the top (or to the linked heading) and put focus on the page's heading. */

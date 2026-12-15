@@ -14,6 +14,18 @@ brand red and typography; WCAG AA; and a shell that other sites can reuse.
 | Tutorial | `/tutorial` | "From an API to a self-service workflow": an overview, the key concepts, four step pages (resource type, credentials, create workflow, use the resource), then Run, Sandbox and promote, Reference and FAQ. Every step page shows the four steps, what is done, "On this page", and Previous and Next. |
 | API documentation | `/api-docs` | How routes are generated for every resource type, authentication, and a reference drawn from an OpenAPI file. |
 
+| Provider discovery | `/provider-discovery` | The step before LightSpeed: a provider gives an OpenAPI JSON file and the page finds their nouns and actions (verbs), or they write them by hand. They say who each action is for (developers, operations, platform, database administrators) and get one `kind: ResourceType` file per noun plus a discovery file that lists every action and the route LightSpeed will generate for it. |
+
+Provider discovery is **not written in this app's code**. It is a page made with the page builder: one
+HTML file (`backend/src/main/resources/seed/pages/provider-discovery.html`) published as a page of the
+product "LightSpeed", and the site shows it through `<BuilderPage>`. Edit it in the editor
+(`/edit/<id>`, linked under the page) or publish a new file with
+`python3 e2e/push-page.py <file.html> lightspeed provider-discovery`; nothing is deployed. It needs the
+backend running (`cd backend && ./gradlew bootRun --args='--spring.profiles.active=demo'`); the rest of
+the site does not. What the page builder cannot do yet, so the page does not either: it cannot send the
+result to LightSpeed (a page can only read from APIs), it reads JSON and not YAML, and it hands the
+files over as text to copy or as one download.
+
 ## Where things are
 
 | You want to | Go to |
@@ -34,8 +46,9 @@ launch" note (`<NeedsReview>`). Search the pages for `NeedsReview` to list them.
 cd frontend && npm install && npm run dev      # http://localhost:3000
 ```
 
-The site is static: it needs no backend. Check it in a real browser with
-`node e2e/site.js <outdir>` (add `AXE=<path to axe.min.js>` to run the WCAG A and AA rules on every page).
+Home, tutorial and API documentation are static and need no backend. Check the site in a real browser with
+`node e2e/site.js <outdir>` (add `AXE=<path to axe.min.js>` to run the WCAG A and AA rules on every page, and
+`BUILDER=1` with the backend running to check Provider discovery too).
 
 ## Accessibility
 
