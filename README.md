@@ -1,4 +1,70 @@
-# Engineering Portal
+# LightSpeed documentation
+
+A simple, branded website that explains LightSpeed to someone who has never seen it and gets them to
+the right outcome: a **home page**, a **tutorial** split into pages, and **API documentation**.
+
+It was reshaped after team feedback (2026-12-15): a website, not a wiki; top bar and left navigation;
+brand red and typography; WCAG AA; and a shell that other sites can reuse.
+
+## What is in it
+
+| Part | Address | What it is |
+| --- | --- | --- |
+| Home | `/` | What LightSpeed is and does, from the Executive Product Brief, with calls to action into the tutorial and the API documentation. |
+| Tutorial | `/tutorial` | "From an API to a self-service workflow": an overview, the key concepts, four step pages (resource type, credentials, create workflow, use the resource), then Run, Sandbox and promote, Reference and FAQ. Every step page shows the four steps, what is done, "On this page", and Previous and Next. |
+| API documentation | `/api-docs` | How routes are generated for every resource type, authentication, and a reference drawn from an OpenAPI file. |
+
+| Provider discovery | `/provider-discovery` | The step before LightSpeed: a provider gives an OpenAPI JSON file and the page finds their nouns and actions (verbs), or they write them by hand. They say who each action is for (developers, operations, platform, database administrators) and get one `kind: ResourceType` file per noun plus a discovery file that lists every action and the route LightSpeed will generate for it. |
+
+Provider discovery is **not written in this app's code**. It is a page made with the page builder: one
+HTML file (`backend/src/main/resources/seed/pages/provider-discovery.html`) published as a page of the
+product "LightSpeed", and the site shows it through `<BuilderPage>`. Edit it in the editor
+(`/edit/<id>`, linked under the page) or publish a new file with
+`python3 e2e/push-page.py <file.html> lightspeed provider-discovery`; nothing is deployed. It needs the
+backend running (`cd backend && ./gradlew bootRun --args='--spring.profiles.active=demo'`); the rest of
+the site does not. What the page builder cannot do yet, so the page does not either: it cannot send the
+result to LightSpeed (a page can only read from APIs), it reads JSON and not YAML, and it hands the
+files over as text to copy or as one download.
+
+## Where things are
+
+| You want to | Go to |
+| --- | --- |
+| Reuse the shell for another site | `frontend/src/site/shell/` (`SiteShell.tsx`, `shell.css`, `icons.tsx`). It takes a brand, a navigation tree and a search list, and knows nothing about LightSpeed. |
+| Change the wordmark or product name | `frontend/src/site/brand.ts` |
+| Change brand colours or typefaces | the custom properties at the top of `frontend/src/site/shell/shell.css` |
+| Add or reorder a page | one entry in `frontend/src/site/pages.tsx` and one file in `frontend/src/site/pages/`. Navigation, breadcrumbs, Previous and Next, and search follow. |
+| Add a tutorial screenshot | drop the PNG in `frontend/public/lightspeed/screens/` under the name the step's `<Shot file="...">` asks for. Until then the step shows a labelled frame. |
+| Replace the API reference | replace `frontend/public/lightspeed/openapi.json` with the real OpenAPI document. |
+
+Text that was written without its source is marked on the page with a dashed "Draft: confirm before
+launch" note (`<NeedsReview>`). Search the pages for `NeedsReview` to list them.
+
+## Run it
+
+```
+cd frontend && npm install && npm run dev      # http://localhost:3000
+```
+
+Home, tutorial and API documentation are static and need no backend. Check the site in a real browser with
+`node e2e/site.js <outdir>` (add `AXE=<path to axe.min.js>` to run the WCAG A and AA rules on every page, and
+`BUILDER=1` with the backend running to check Provider discovery too).
+
+## Accessibility
+
+Built to WCAG 2.2 AA: a skip link, landmarks, one `h1` per page, visible focus, full keyboard use
+(navigation, search, copy buttons), text contrast of at least 4.5:1 (white on brand red `#D71E28` is 5.0:1),
+no information by colour alone, reflow at 320px and at 200% zoom, and reduced motion respected.
+An automated check cannot prove conformance; a manual screen reader pass is still to be done.
+
+## The earlier page builder
+
+The page builder that came before (drag and drop editor, API tools, Hub and the rest) is still in this
+repository and now lives at `/workspace`. Nothing on the site links to it, and its code only loads when
+one of its addresses is opened. It needs the backend (`backend/`, Java, Spring, Gradle, MongoDB). The
+rest of this file describes it.
+
+## Engineering Portal (the page builder, at `/workspace`)
 
 Engineering documentation that stays true, because it is built from live API calls instead of copy and paste.
 

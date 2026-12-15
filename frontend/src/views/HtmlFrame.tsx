@@ -254,7 +254,7 @@ export function HtmlFrame({ html, vars, title, minHeight = 80, pageId }: {
       ref={ref}
       title={title || 'Embedded page'}
       srcDoc={srcDoc}
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"
+      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads"
       className="block w-full border-0"
       style={{ height, colorScheme: dark ? 'dark' : 'light' }}
     />

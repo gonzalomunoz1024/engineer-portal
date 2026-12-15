@@ -1,0 +1,119 @@
+/* ============================================================================
+   The site shell. Everything brand-specific is a custom property on .ls-shell,
+   so another site changes the brand by overriding these few lines.
+   Contrast (WCAG 2.2 AA): white on --ls-red is 5.0:1; --ls-ink on white is 17:1;
+   --ls-muted on white is 6.9:1; --ls-red on white is 5.0:1.
+   ========================================================================== */
+.ls-shell {
+  --ls-red: #d71e28;
+  --ls-red-dark: #a8161e;
+  --ls-red-tint: #fdf1f1;
+  --ls-gold: #ffcd41;
+  --ls-ink: #1c1b1a;
+  --ls-muted: #55504d;
+  --ls-line: #dcd8d5;
+  --ls-line-soft: #ece9e6;
+  --ls-wash: #f6f4f2;
+  --ls-paper: #ffffff;
+  --ls-link: #a8161e;
+  --ls-focus: #1b4fd6;
+  --ls-ok: #136b3a;
+  --ls-ok-tint: #edf7f0;
+  --ls-warn: #8a4b00;
+  --ls-warn-tint: #fff6e0;
+  --ls-info: #1d4f91;
+  --ls-info-tint: #eef4fb;
+
+  /* Brand typefaces are used when the machine has them; the fallbacks are close in shape. */
+  --ls-font: 'Wells Fargo Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --ls-font-serif: 'Wells Fargo Serif', Georgia, 'Times New Roman', serif;
+  --ls-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --ls-bar-h: 64px;
+  --ls-nav-w: 280px;
+  --ls-nav-w-closed: 64px;
+
+  min-height: 100vh;
+  background: var(--ls-paper);
+  color: var(--ls-ink);
+  font-family: var(--ls-font);
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.ls-shell *, .ls-shell *::before, .ls-shell *::after { box-sizing: border-box; }
+.ls-shell :focus-visible { outline: 3px solid var(--ls-focus); outline-offset: 2px; border-radius: 4px; }
+.ls-shell .ls-bar :focus-visible { outline-color: #fff; }
+.ls-icon { flex: none; }
+.ls-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ls-skip { position: absolute; left: 12px; top: -60px; z-index: 100; background: #fff; color: var(--ls-ink); padding: 10px 16px; border-radius: 6px; font-weight: 600; box-shadow: 0 2px 10px rgb(0 0 0 / 0.3); }
+.ls-skip:focus { top: 12px; }
+
+/* --- brand bar --- */
+.ls-bar { position: fixed; inset: 0 0 auto 0; z-index: 50; height: var(--ls-bar-h); display: flex; align-items: center; gap: 12px; padding: 0 20px 0 10px; background: var(--ls-red); color: #fff; border-bottom: 4px solid var(--ls-gold); }
+.ls-bar-button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: #fff; cursor: pointer; }
+.ls-bar-button:hover { background: rgb(0 0 0 / 0.16); }
+.ls-brand { display: flex; align-items: center; gap: 18px; color: #fff; text-decoration: none; min-width: 0; padding: 4px 6px; }
+.ls-wordmark { font-family: var(--ls-font-serif); font-weight: 700; font-size: 24px; letter-spacing: 0.01em; white-space: nowrap; }
+.ls-brand-rule { width: 1px; height: 38px; background: rgb(255 255 255 / 0.55); }
+.ls-product { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.ls-product-name { font-weight: 700; font-size: 18px; }
+.ls-product-tagline { font-size: 13px; }
+.ls-bar-space { flex: 1; }
+
+.ls-search { position: relative; display: flex; align-items: center; gap: 8px; width: min(320px, 34vw); height: 40px; padding: 0 12px; border-radius: 8px; background: #fff; color: var(--ls-muted); }
+.ls-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--ls-ink); outline: none; }
+.ls-search input::placeholder { color: var(--ls-muted); opacity: 1; }
+.ls-search:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+.ls-search-results { position: absolute; top: calc(100% + 8px); right: 0; width: min(420px, 92vw); margin: 0; padding: 6px; list-style: none; background: #fff; color: var(--ls-ink); border: 1px solid var(--ls-line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
+.ls-search-results li { display: flex; flex-direction: column; padding: 9px 12px; border-radius: 7px; cursor: pointer; }
+.ls-search-results li.is-active { background: var(--ls-red-tint); box-shadow: inset 3px 0 0 var(--ls-red); }
+.ls-search-title { font-weight: 600; }
+.ls-search-section { font-size: 13px; color: var(--ls-muted); }
+.ls-search-results li.ls-search-empty { color: var(--ls-muted); cursor: default; }
+
+/* --- left navigation --- */
+.ls-nav { position: fixed; top: var(--ls-bar-h); bottom: 0; left: 0; z-index: 40; width: var(--ls-nav-w); overflow-y: auto; background: var(--ls-wash); border-right: 1px solid var(--ls-line); padding: 16px 10px 32px; transition: width 0.18s ease; }
+.is-nav-closed .ls-nav { width: var(--ls-nav-w-closed); padding-inline: 8px; }
+.ls-nav ul { list-style: none; margin: 0; padding: 0; }
+.ls-nav-list > li + li { margin-top: 6px; }
+.ls-nav-section { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px; border-radius: 8px; color: var(--ls-ink); font-weight: 600; text-decoration: none; }
+.is-nav-closed .ls-nav-section { justify-content: center; padding: 0; }
+.is-nav-closed .ls-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ls-nav-section:hover, .ls-nav-item:hover { background: #e9e5e1; }
+.ls-nav-section.active { background: var(--ls-red); color: #fff; }
+.ls-nav-items { margin: 4px 0 10px 22px !important; border-left: 2px solid var(--ls-line); }
+.ls-nav-item { display: flex; align-items: center; gap: 10px; min-height: 38px; margin-left: -2px; padding: 6px 12px 6px 16px; border-left: 2px solid transparent; border-radius: 0 8px 8px 0; color: var(--ls-ink); font-size: 15px; line-height: 1.3; text-decoration: none; }
+.ls-nav-item.active { border-left-color: var(--ls-red); background: #fff; color: var(--ls-red-dark); font-weight: 600; box-shadow: 0 0 0 1px var(--ls-line-soft); }
+.ls-nav-badge { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; font-weight: 700; }
+
+.ls-scrim { position: fixed; inset: var(--ls-bar-h) 0 0 0; z-index: 39; background: rgb(0 0 0 / 0.45); }
+
+/* --- page area --- */
+.ls-body { padding-top: var(--ls-bar-h); margin-left: var(--ls-nav-w); min-height: 100vh; display: flex; flex-direction: column; transition: margin-left 0.18s ease; }
+.is-nav-closed .ls-body { margin-left: var(--ls-nav-w-closed); }
+.ls-main { flex: 1; outline: none; }
+.ls-footer { border-top: 1px solid var(--ls-line); background: var(--ls-wash); padding: 20px 40px; font-size: 14px; color: var(--ls-muted); display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.ls-footer a { color: var(--ls-link); }
+
+@media (max-width: 900px) {
+  .ls-nav, .is-nav-closed .ls-nav { width: min(var(--ls-nav-w), 86vw); padding-inline: 10px; box-shadow: 8px 0 30px rgb(0 0 0 / 0.2); }
+  .ls-body, .is-nav-closed .ls-body { margin-left: 0; }
+  .ls-footer { padding: 20px; }
+}
+@media (max-width: 640px) {
+  .ls-bar { gap: 6px; padding-right: 10px; }
+  .ls-brand { gap: 10px; }
+  .ls-wordmark { font-size: 17px; }
+  .ls-brand-rule { height: 28px; }
+  .ls-product-name { font-size: 15px; }
+  .ls-product-tagline { display: none; }
+  .ls-search { width: 40px; padding: 0 11px; transition: width 0.15s ease; }
+  .ls-search:focus-within { position: absolute; left: 10px; right: 10px; width: auto; z-index: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-shell *, .ls-shell *::before, .ls-shell *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+/* a heading takes focus when a page opens, so a screen reader starts there; it is not a control and shows no ring */
+.ls-shell h1:focus-visible { outline: none; }

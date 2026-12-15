@@ -1,0 +1,425 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "LightSpeed API: container images (example)",
+    "version": "draft",
+    "description": "An example reference for one resource type, container-image, built from the routes LightSpeed generates. Request and response bodies are illustrative until the real OpenAPI document replaces this file."
+  },
+  "servers": [
+    {
+      "url": "https://<lightspeed-host>"
+    }
+  ],
+  "paths": {
+    "/api/v1/artifactory/container-images": {
+      "post": {
+        "operationId": "createContainerImage",
+        "summary": "Create a container image",
+        "description": "Runs the create workflow. The body is the workflow's form inputs. The workflow's Register step adds the new image to the resource registry.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The image was created and registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerImage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An input is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not allowed to run this workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artifactory/container-images/{imageId}": {
+      "get": {
+        "operationId": "readContainerImage",
+        "summary": "Read a container image",
+        "description": "Returns one image from the resource registry, with its outputs and State.",
+        "parameters": [
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "description": "The id of one container image. The name comes from the resource type's ID Parameter.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "img-7f3a2c"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerImage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not allowed to run this workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No container image has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateContainerImage",
+        "summary": "Update a container image",
+        "description": "Runs the update workflow on the image. The body is the workflow's form inputs. The workflow's Use step records what changed.",
+        "parameters": [
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "description": "The id of one container image. The name comes from the resource type's ID Parameter.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "img-7f3a2c"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The image, after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerImage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An input is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not allowed to run this workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No container image has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteContainerImage",
+        "summary": "Delete a container image",
+        "description": "Runs the delete workflow on the image.",
+        "parameters": [
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "description": "The id of one container image. The name comes from the resource type's ID Parameter.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "img-7f3a2c"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The image was deleted."
+          },
+          "401": {
+            "description": "The token is missing or has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not allowed to run this workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No container image has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artifactory/container-images/{imageId}/actions/scan": {
+      "post": {
+        "operationId": "scanContainerImage",
+        "summary": "Run a custom verb: scan",
+        "description": "A custom verb with a resource input is a POST on the resource's actions path. Replace scan with your verb. A custom verb without a resource input is POST /api/v1/artifactory/container-images/actions/<verb>.",
+        "parameters": [
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "description": "The id of one container image. The name comes from the resource type's ID Parameter.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "img-7f3a2c"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image, after the workflow's Use step.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerImage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not allowed to run this workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No container image has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ContainerImage": {
+        "type": "object",
+        "required": [
+          "id",
+          "noun",
+          "attributes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the resource in the registry. Use it as imageId.",
+            "example": "img-7f3a2c"
+          },
+          "noun": {
+            "type": "string",
+            "description": "The resource type.",
+            "example": "container-image"
+          },
+          "state": {
+            "type": "string",
+            "description": "The output marked Use as State on the resource type.",
+            "example": "NOT_SCANNED"
+          },
+          "attributes": {
+            "type": "object",
+            "description": "The outputs of the resource type, as the Register step passed them.",
+            "example": {
+              "repository": "iaf-tutorial",
+              "name": "payments-api",
+              "tag": "1.4.2",
+              "environment": "dev",
+              "scanStatus": "NOT_SCANNED"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "validation_failed"
+          },
+          "message": {
+            "type": "string",
+            "example": "tag is required"
+          }
+        }
+      },
+      "CreateInputs": {
+        "type": "object",
+        "required": [
+          "repository",
+          "name",
+          "tag"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "The repository the image belongs to.",
+            "example": "iaf-tutorial"
+          },
+          "name": {
+            "type": "string",
+            "description": "The image name.",
+            "example": "payments-api"
+          },
+          "tag": {
+            "type": "string",
+            "description": "The image tag.",
+            "example": "1.4.2"
+          },
+          "environment": {
+            "type": "string",
+            "description": "The environment the image is for.",
+            "example": "dev"
+          }
+        }
+      },
+      "UpdateInputs": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "The new tag.",
+            "example": "1.4.3"
+          },
+          "environment": {
+            "type": "string",
+            "description": "The new environment.",
+            "example": "sit"
+          }
+        }
+      }
+    }
+  }
+}
