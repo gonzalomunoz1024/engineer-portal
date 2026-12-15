@@ -68,7 +68,7 @@ const results = [];
 
   // ---------------------------------------------------------------- home and search
   await claim('Home', 'The home is Engineering Portal, organized by product, each with its owning team', async () => {
-    await go('/');
+    await go('/workspace');
     need(await p.getByRole('heading', { name: 'Engineering Portal' }).isVisible(), 'no title');
     await p.locator('main a[href^="/s/"]').nth(8).waitFor();
     await p.waitForTimeout(900);
@@ -233,7 +233,7 @@ const results = [];
 
   // ---------------------------------------------------------------- add a product
   await claim('Products', 'A team adds its product in one step', async () => {
-    await go('/');
+    await go('/workspace');
     await p.getByRole('button', { name: /Add (a|your) product/ }).first().click();
     await p.getByPlaceholder('Payments', { exact: true }).fill('Payments');
     await p.getByPlaceholder('Payments platform team').fill('Payments platform team');
@@ -977,7 +977,7 @@ const results = [];
     await go('/s/payments/fight-a-chargeback', 1200);
     await p.locator('[data-page-tags] a', { hasText: 'disputes' }).click();
     await p.waitForURL(/\/tags\/disputes/);
-    await go('/');
+    await go('/workspace');
     need(await p.locator('[data-home-tags] [data-tag]').count() >= 5, 'the home page does not offer the tags');
     return 'how-to gathers pages from ' + groups + ' products; a tag typed in settings is live at once';
   });
@@ -1131,7 +1131,7 @@ const results = [];
     need(/Step 2 of 6/.test(await p.locator('[data-path-bar]').innerText()), 'Done did not lead to step 2');
     await go('/paths/new-to-the-platform');
     need(/1 of 6/.test(await p.locator('[data-path-progress]').innerText()), 'progress was not kept: ' + await p.locator('[data-path-progress]').innerText());
-    await go('/');
+    await go('/workspace');
     need(/1 of 6/.test(await p.locator('[data-home-paths]').innerText()), 'the home page does not show the progress');
     // anyone can make one
     await go('/paths');
@@ -1157,7 +1157,7 @@ const results = [];
     await p.locator('[data-favourite]').click();
     await p.waitForTimeout(300);
     need(/In favourites/.test(await p.locator('[data-favourite]').innerText()), 'the star did not take');
-    await go('/');
+    await go('/workspace');
     const mine = p.locator('[data-your-pages]');
     await mine.waitFor();
     const shelves = await mine.locator('[data-shelf]').count();
@@ -1182,7 +1182,7 @@ const results = [];
     await p.waitForTimeout(400);
     await go('/s/payments/fight-a-chargeback', 1000);
     await p.locator('[data-favourite]').click();
-    await go('/');
+    await go('/workspace');
     need(!/Your favourites/.test(await p.locator('main').innerText()), 'the page is still in favourites after the star was taken off');
     return 'favourites and recently viewed on the home page and at the top of search; search answers "OPA" with its meaning';
   });
@@ -1280,7 +1280,7 @@ portal.reference('demo-platform').then(function (r) {
     await mp.waitForTimeout(700);
     need(await mp.getByRole('dialog').getByText('Write Rego and build OPA bundles').isVisible(), 'search on phone failed');
     await mp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-phone-search.png` });
-    for (const u of ['/', '/s/kubernetes/deploy-your-first-service-with-kubectl', '/s/developer-apis/automate-infrastructure-requests-with-the-api', '/hub']) {
+    for (const u of ['/workspace', '/s/kubernetes/deploy-your-first-service-with-kubectl', '/s/developer-apis/automate-infrastructure-requests-with-the-api', '/hub']) {
       await mp.goto(UI + u, { waitUntil: 'networkidle' });
       await mp.waitForTimeout(600);
       const o = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -1293,7 +1293,7 @@ portal.reference('demo-platform').then(function (r) {
   await claim('Look', 'Light and dark, following the system or your choice', async () => {
     const d = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
     const dp = await d.newPage(); watch(dp);
-    await dp.goto(UI + '/', { waitUntil: 'networkidle' });
+    await dp.goto(UI + '/workspace', { waitUntil: 'networkidle' });
     await dp.waitForTimeout(900);
     const bg = await dp.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await dp.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-dark-home.png` });

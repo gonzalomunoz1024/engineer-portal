@@ -44,7 +44,7 @@ export function AppHeader({
   return (
     <header className="material-panel sticky top-0 z-40 !rounded-none !shadow-none [box-shadow:0_1px_0_var(--color-border-light)!important]">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-2 px-4 sm:gap-4 sm:px-5">
-        <Link to="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight whitespace-nowrap">
+        <Link to="/workspace" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight whitespace-nowrap">
           <Logo />
           Engineering Portal
         </Link>
